@@ -47,10 +47,13 @@ export function isPastEvent(event: { date: string; endDate?: string }, currentDa
   return event.date < currentDate && (!event.endDate || event.endDate < currentDate);
 }
 
+export function adminEventState(event: AdminEvent, currentDate: string): "active" | "closed" | "past" {
+  if (isPastEvent(event, currentDate)) return "past";
+  return event.closed ? "closed" : "active";
+}
+
 export function inAdminView(event: AdminEvent, view: "active" | "closed" | "past", currentDate: string) {
-  if (view === "closed") return event.closed;
-  if (view === "past") return isPastEvent(event, currentDate);
-  return !event.closed && !isPastEvent(event, currentDate);
+  return adminEventState(event, currentDate) === view;
 }
 
 export function monthLabel(month: string, withYear = true) {

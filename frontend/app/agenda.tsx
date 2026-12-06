@@ -67,8 +67,9 @@ function EventMetadata({ event, showYear = false }: { event: AgendaEvent; showYe
   );
 }
 
-function EventCard({ event, showYear, onReplies, onRegistrations, onEdit, onRemove, onPublish, onReply }: {
+function EventCard({ event, currentDate, showYear, onReplies, onRegistrations, onEdit, onRemove, onPublish, onReply }: {
   event: AdminEvent | PhotographerEvent;
+  currentDate: string;
   showYear: boolean;
   onReplies: (eventId: string) => void;
   onRegistrations: (eventId: string, view: RegistrationView) => void;
@@ -85,8 +86,9 @@ function EventCard({ event, showYear, onReplies, onRegistrations, onEdit, onRemo
   const selection = admin ? null : event.reply?.selection;
   const published = event.published !== false;
   const closed = admin && event.closed;
+  const past = admin && isPastEvent(event, currentDate);
   const hasBeenPublished = admin && (published || event.hasBeenPublished || closed);
-  const cardColor = closed ? "event-closed" : selection;
+  const cardColor = past ? "event-past" : closed ? "event-closed" : selection;
   return (
     <article className={cardColor ? `event-card ${cardColor}` : "event-card"}>
       <div className="card-top">
@@ -100,7 +102,7 @@ function EventCard({ event, showYear, onReplies, onRegistrations, onEdit, onRemo
       <EventMetadata event={event} showYear={showYear} />
       {admin ? (
         <div className="card-bottom">
-          <PublicationForm published={published} closed={closed} hasBeenPublished={hasBeenPublished} save={(action) => onPublish(event.id, action)} />
+          <PublicationForm published={published} closed={closed} past={past} hasBeenPublished={hasBeenPublished} save={(action) => onPublish(event.id, action)} />
           {hasBeenPublished && (
             <div className="card-counts">
               <button type="button" className="count registered" aria-label={`Ver ${available} inscritos em ${event.name}`}
@@ -463,7 +465,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
             {entries.length ? (
               <>
                 <div className="event-grid">
-                  {visibleEntries.map((event) => <EventCard key={event.id} event={event} showYear={history}
+                  {visibleEntries.map((event) => <EventCard key={event.id} event={event} currentDate={currentDate} showYear={history}
                     onReplies={(eventId) => setPanel({ kind: "replies", eventId })}
                     onRegistrations={(eventId, view) => setPanel({ kind: "registrations", eventId, view })}
                     onEdit={(event) => setPanel({ kind: "event", event })}
@@ -592,10 +594,11 @@ export function CreateUserForm({ save }: { save: (username: string, password: st
   );
 }
 
-function PublicationForm({ published, closed, hasBeenPublished, save }: {
-  published: boolean; closed: boolean; hasBeenPublished: boolean; save: (action: PublicationAction) => Promise<void>;
+function PublicationForm({ published, closed, past, hasBeenPublished, save }: {
+  published: boolean; closed: boolean; past: boolean; hasBeenPublished: boolean; save: (action: PublicationAction) => Promise<void>;
 }) {
   const { busy, error, submit } = useSubmit();
+  if (past) return <div className="publish-event"><span className="event-total">Evento antigo</span></div>;
   const action = closed ? "reopen" : published ? "unpublish" : "publish";
   const label = closed ? "Reabrir" : published ? "Despublicar" : "Publicar";
   return (
