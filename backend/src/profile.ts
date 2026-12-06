@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   const db = getDb();
   const [[profile], statuses] = await Promise.all([
     db.select().from(dashboardProfiles).where(eq(dashboardProfiles.subject, session.subject)),
-    db.select({ id: calendarOptions.id, name: calendarOptions.name, color: calendarOptions.color }).from(calendarOptions)
+    db.select({ id: calendarOptions.id, name: calendarOptions.name, code: calendarOptions.code, color: calendarOptions.color }).from(calendarOptions)
       .where(eq(calendarOptions.kind, "status")).orderBy(asc(calendarOptions.name)),
   ]);
   const [operator] = session.role === "operator" && !profile

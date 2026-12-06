@@ -50,6 +50,8 @@ export const events = pgTable("events", {
   published: boolean("published").notNull().default(false),
   closed: boolean("closed").notNull().default(false),
   hasBeenPublished: boolean("has_been_published").notNull().default(false),
+  audience: text("audience").$type<"team" | "selected">().notNull().default("team"),
+  audienceVersion: integer("audience_version").notNull().default(1),
   period: text("period").$type<Period>().notNull(),
   sport: text("sport").$type<Sport>().notNull(),
   location: text("location"),
@@ -105,7 +107,14 @@ export const photographers = pgTable("photographers", {
   passwordSalt: text("password_salt").notNull(),
   passwordHash: text("password_hash").notNull(),
   mustChangePassword: boolean("must_change_password").notNull().default(false),
+  onlySelectedEvents: boolean("only_selected_events").notNull().default(false),
 });
+
+export const eventRecipients = pgTable("event_recipients", {
+  eventId: uuid("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+  photographerId: uuid("photographer_id").notNull().references(() => photographers.id, { onDelete: "cascade" }),
+}, (table) => [primaryKey({ columns: [table.eventId, table.photographerId] }),
+  index("event_recipients_photographer").on(table.photographerId, table.eventId)]);
 
 export const photographerSessions = pgTable("photographer_sessions", {
   tokenHash: text("token_hash").primaryKey(),

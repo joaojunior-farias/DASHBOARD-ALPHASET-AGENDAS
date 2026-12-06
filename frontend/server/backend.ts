@@ -77,7 +77,7 @@ export async function callBackend(incoming: HeadersReader, endpoint: Endpoint, b
 }
 
 export async function forwardPost(request: Request, endpoint: Endpoint) {
-  const body = await readBody(request, endpoint === "/api/perfil" ? 50000 : 4096);
+  const body = await readBody(request, endpoint === "/api/perfil" ? 50000 : endpoint === "/api/agenda" ? 16384 : 4096);
   if (body === null) return proxyError("Solicitação muito grande.", 413);
   return callBackend(request.headers, endpoint, body);
 }

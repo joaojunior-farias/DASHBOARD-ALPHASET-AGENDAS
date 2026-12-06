@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { calendarDays, datesInGrid, eventTimeLabel, weeklyLabel, type CalendarEvent } from "./calendar-model";
+import { calendarDays, calendarStatusId, datesInGrid, eventTimeLabel, weeklyLabel, type CalendarEvent } from "./calendar-model";
 import { ModalityPicker } from "./modality-picker";
 import { ClientPicker } from "./client-picker";
 import { DashboardShell } from "../dashboard-shell";
@@ -62,8 +62,10 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
   const byId = new Map(options.map((option) => [option.id, option]));
   const statusOptions = loaded?.options.filter((option) => option.kind === "status");
   const activeStatus = statusOptions?.find((option) => option.id === statusId);
+  const completedId = statusOptions?.find((option) => option.code === "completed")?.id;
   const monthEvents = loaded?.month === month
-    ? loaded.events.filter((event) => !statusId || event.statusId === statusId)
+    ? loaded.events.map(event => ({ ...event, statusId: calendarStatusId(event, currentDate, completedId) }))
+      .filter((event) => !statusId || event.statusId === statusId)
     : [];
   const byDate = calendarDays(month, monthEvents);
 
@@ -73,7 +75,7 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
 
   function eventStatus(event: CalendarEvent) {
     const status = byId.get(event.statusId)?.name ?? "";
-    return isPastEvent(event, currentDate) ? `Passado · ${status}` : status;
+    return isPastEvent(event, currentDate) ? "Concluído" : status;
   }
 
   function selectMonth(value: string) {
@@ -198,7 +200,7 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
               <summary>Legenda de status</summary>
               <div className="calendar-legend">
                 {options.filter((option) => option.kind === "status").map((option) => <span key={option.id} className="calendar-tag" data-color={option.color}>{option.name}</span>)}
-                <span className="calendar-tag" data-color="gray">Eventos passados</span>
+                <span className="calendar-tag" data-color="gray">Eventos concluídos</span>
               </div>
             </details>}
           </section>
@@ -268,7 +270,7 @@ function CalendarEditor({ editor, options, statusId, past, remove, save }: {
       }, intent === "card"));
     }}>
       <h2 id="dialog-title">{existing ? "Editar evento do calendário" : "Novo evento no calendário"}</h2>
-      {past && <p className="dialog-subtitle">Evento passado. No calendário, ele aparece em cinza.</p>}
+      {past && <p className="dialog-subtitle">Evento concluído. No calendário, ele aparece em cinza.</p>}
       <div className="form-fields">
         {existing && <p className="dialog-subtitle">{describeDate(existing.date).dayMonth} de {existing.date.slice(0, 4)}{existing.endDate && existing.endDate !== existing.date && ` até ${describeDate(existing.endDate).dayMonth} de ${existing.endDate.slice(0, 4)}`}</p>}
         <label>Nome do evento<input autoFocus name="name" required minLength={2} maxLength={100} defaultValue={existing?.name} /></label>

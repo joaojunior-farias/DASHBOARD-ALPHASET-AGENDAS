@@ -1,7 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { uuidPattern } from "./agenda-model.js";
 import { getDb } from "./db/index.js";
-import { dashboardUsers, photographers, photographerSessions } from "./db/schema.js";
+import { dashboardProfiles, dashboardUsers, photographers, photographerSessions } from "./db/schema.js";
 import { activeAdminSession, adminCookie, masterUsername, usernameKey } from "./server/admin-session.js";
 import { acceptsJson, requestSite } from "./server/config.js";
 import { readCookie } from "./server/cookies.js";
@@ -18,8 +18,8 @@ export async function GET(request: Request) {
   if (!session) return json({ error: "Entre no painel para continuar." }, 401);
   const db = getDb();
   const team = await db.select({ id: photographers.id, name: photographers.name, email: photographers.email,
-    mustChangePassword: photographers.mustChangePassword }).from(photographers).orderBy(asc(photographers.name), asc(photographers.email));
-  if (session.role !== "master") return json({ photographers: team.map(({ id, name, email }) => ({ id, name, email })) }, 200);
+    mustChangePassword: photographers.mustChangePassword, onlySelectedEvents: photographers.onlySelectedEvents }).from(photographers).orderBy(asc(photographers.name), asc(photographers.email));
+  if (session.role !== "master") return json({ photographers: team.map(({ id, name, email, onlySelectedEvents }) => ({ id, name, email, onlySelectedEvents })) }, 200);
   const users = await db.select({ id: dashboardUsers.id, name: dashboardUsers.usernameKey,
     mustChangePassword: dashboardUsers.mustChangePassword }).from(dashboardUsers).orderBy(asc(dashboardUsers.usernameKey));
   return json({ users, photographers: team, resetAvailable: validPassword(process.env.USER_RESET_PASSWORD) }, 200);
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (!acceptsJson(request.headers, site.origin)) return json({ error: "Solicitação inválida." }, 403);
   const session = await activeAdminSession(readCookie(request, adminCookie));
   if (!session) return json({ error: "Entre no painel para continuar." }, 401);
-  if (session.role !== "master") return json({ error: "Somente a conta master pode gerenciar senhas e criar usuários." }, 403);
+  if (session.role !== "master") return json({ error: "Somente a conta master pode gerenciar usuários." }, 403);
 
   let body: Record<string, unknown>;
   try {
@@ -45,6 +45,15 @@ export async function POST(request: Request) {
   }
 
   if (body.action === "reset") return resetPassword(body);
+  if (body.action === "remove") return removeUser(body);
+  if (body.action === "visibility") {
+    if (typeof body.id !== "string" || !uuidPattern.test(body.id) || typeof body.onlySelectedEvents !== "boolean") {
+      return json({ error: "Escolha um fotógrafo e uma opção válida." }, 400);
+    }
+    const [account] = await getDb().update(photographers).set({ onlySelectedEvents: body.onlySelectedEvents })
+      .where(eq(photographers.id, body.id)).returning({ id: photographers.id });
+    return account ? json({ ok: true }, 200) : json({ error: "Conta indisponível." }, 404);
+  }
   const username = usernameKey(body.username);
   if (!username) return json({ error: "Use um nome de usuário com 2 a 80 caracteres." }, 400);
   const { password } = body;
@@ -56,6 +65,24 @@ export async function POST(request: Request) {
     return json({ error: "Já existe uma conta com esse nome de usuário." }, 409);
   }
   return json({ ok: true }, 201);
+}
+
+async function removeUser(body: Record<string, unknown>) {
+  const { id, kind } = body;
+  if (typeof id !== "string" || !uuidPattern.test(id) || (kind !== "operator" && kind !== "photographer")) {
+    return json({ error: "Escolha uma conta válida. A conta master não pode ser excluída." }, 400);
+  }
+  const removed = await getDb().transaction(async (tx) => {
+    if (kind === "operator") {
+      const [account] = await tx.delete(dashboardUsers).where(eq(dashboardUsers.id, id)).returning({ id: dashboardUsers.id });
+      if (account) await tx.delete(dashboardProfiles).where(eq(dashboardProfiles.subject, id));
+      return Boolean(account);
+    }
+    // Account sessions and event permissions cascade; historical replies retain their names.
+    const [account] = await tx.delete(photographers).where(eq(photographers.id, id)).returning({ id: photographers.id });
+    return Boolean(account);
+  });
+  return removed ? json({ ok: true }, 200) : json({ error: "Conta indisponível." }, 404);
 }
 
 async function resetPassword(body: Record<string, unknown>) {

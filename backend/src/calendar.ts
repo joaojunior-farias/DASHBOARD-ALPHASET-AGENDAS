@@ -6,6 +6,7 @@ import { calendarEvents, calendarOptions, clients, events } from "./db/schema.js
 import { adminCookie, validAdminSession } from "./server/admin-session.js";
 import { acceptsJson, requestSite } from "./server/config.js";
 import { readCookie } from "./server/cookies.js";
+import { todayInBelem } from "./event-dates.js";
 
 const kinds = ["category", "modality", "status", "work_type"] as const;
 const colors = ["gray", "blue", "orange", "green", "purple", "red"] as const;
@@ -44,7 +45,11 @@ export async function GET(request: Request) {
       .where(and(gte(calendarEvents.endDate, start), lt(calendarEvents.date, end)))
       .orderBy(asc(calendarEvents.date), asc(calendarEvents.time), asc(calendarEvents.id)),
   ]);
-  return json({ options, events: rows.map(({ event, cardId, clientName }) => ({ ...event, clientName: clientName ?? event.clientName, cardId })) });
+  const completedId = options.find(option => option.code === "completed")?.id;
+  const today = todayInBelem();
+  return json({ options, events: rows.map(({ event, cardId, clientName }) => ({ ...event,
+    statusId: event.endDate < today && completedId ? completedId : event.statusId,
+    clientName: clientName ?? event.clientName, cardId })) });
 }
 
 export async function POST(request: Request) {

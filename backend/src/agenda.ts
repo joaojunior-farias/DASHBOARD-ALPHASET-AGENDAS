@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getDb } from "./db/index.js";
-import { calendarEvents, calendarOptions, events, responses, manualPhotographerAssignments, photographers } from "./db/schema.js";
+import { calendarEvents, calendarOptions, eventRecipients, events, responses, manualPhotographerAssignments, photographers } from "./db/schema.js";
 import { adminCookie, validAdminSession } from "./server/admin-session.js";
 import { acceptsJson, loginRequired, requestSite } from "./server/config.js";
 import { type EventDetails, isDistanceList, PERIODS, SPORTS, timePattern, uuidPattern, validDate } from "./agenda-model.js";
@@ -12,6 +12,12 @@ import { ensureInvite } from "./server/team-invite.js";
 import { todayInBelem } from "./event-dates.js";
 
 const effectiveEndDate = sql<string>`greatest(${events.date}, coalesce(${calendarEvents.endDate}, ${events.date}))::text`;
+
+function visibleTo(account: { id: string; onlySelectedEvents: boolean }) {
+  const explicitlySelected = sql<boolean>`exists (select 1 from ${eventRecipients}
+    where ${eventRecipients.eventId} = ${events.id} and ${eventRecipients.photographerId} = ${account.id})`;
+  return account.onlySelectedEvents ? explicitlySelected : or(eq(events.audience, "team"), explicitlySelected);
+}
 
 const responseFields = { name: responses.name, available: responses.available, selection: responses.selection, assignedByAdmin: responses.assignedByAdmin };
 const adminResponseFields = { id: responses.id, ...responseFields };
@@ -64,23 +70,26 @@ export async function GET(request: Request) {
       return error(loginRequired(site.kind), 401);
     }
     const db = getDb();
-    const [rows, manual] = await Promise.all([
-      db.select({ event: events, endDate: effectiveEndDate, reply: adminResponseFields, accountId: photographers.id }).from(events)
+    const [rows, manual, recipients] = await Promise.all([
+      db.select({ event: events, endDate: effectiveEndDate, calendarStatus: calendarOptions.code, reply: adminResponseFields, accountId: photographers.id }).from(events)
         .leftJoin(calendarEvents, eq(events.calendarEventId, calendarEvents.id))
+        .leftJoin(calendarOptions, eq(calendarEvents.statusId, calendarOptions.id))
         .leftJoin(responses, and(eq(responses.eventId, events.id), eq(responses.dateRevision, events.dateRevision)))
         .leftJoin(photographers, eq(responses.participantId, photographers.id))
         .orderBy(asc(events.date), asc(events.time), asc(events.id), asc(responses.name)),
       db.select({ id: manualPhotographerAssignments.id, eventId: manualPhotographerAssignments.eventId, name: manualPhotographerAssignments.name })
         .from(manualPhotographerAssignments).innerJoin(events, and(eq(events.id, manualPhotographerAssignments.eventId),
           eq(events.dateRevision, manualPhotographerAssignments.dateRevision))).orderBy(asc(manualPhotographerAssignments.name)),
+      db.select().from(eventRecipients),
     ]);
-    const grouped = new Map<string, typeof events.$inferSelect & { endDate: string; replies: (AdminReply & { accountId: string | null })[]; manual: { id: string; name: string }[] }>();
-    for (const { event, endDate, reply, accountId } of rows) {
-      const entry = grouped.get(event.id) ?? { ...event, endDate, replies: [], manual: [] };
+    const grouped = new Map<string, typeof events.$inferSelect & { endDate: string; completed: boolean; recipientIds: string[]; replies: (AdminReply & { accountId: string | null })[]; manual: { id: string; name: string }[] }>();
+    for (const { event, endDate, calendarStatus, reply, accountId } of rows) {
+      const entry = grouped.get(event.id) ?? { ...event, endDate, completed: endDate < todayInBelem() || calendarStatus === "completed", recipientIds: [], replies: [], manual: [] };
       if (reply) entry.replies.push({ ...reply, accountId });
       grouped.set(event.id, entry);
     }
     for (const { id, eventId, name } of manual) grouped.get(eventId)?.manual.push({ id, name });
+    for (const { eventId, photographerId } of recipients) grouped.get(eventId)?.recipientIds.push(photographerId);
     const invite = new URL(site.agenda);
     invite.hash = "convite=" + await ensureInvite();
     return json({ events: [...grouped.values()].map((event) => ({ ...event, selectionVersion: selectionVersion(event.replies) })), invite: invite.href });
@@ -98,7 +107,7 @@ export async function GET(request: Request) {
   }).from(events)
     .leftJoin(calendarEvents, eq(events.calendarEventId, calendarEvents.id))
     .leftJoin(responses, and(eq(responses.eventId, events.id), eq(responses.participantId, account.id)))
-    .where(and(gte(effectiveEndDate, todayInBelem()), or(eq(events.published, true), isNotNull(responses.participantId))))
+    .where(and(gte(effectiveEndDate, todayInBelem()), visibleTo(account), or(eq(events.published, true), isNotNull(responses.participantId))))
     .orderBy(asc(events.date), asc(events.time));
   return json({ events: rows.map(({ event, reply }) => ({
     ...event,
@@ -134,7 +143,7 @@ export async function POST(request: Request) {
     return getDb().transaction(async (tx) => {
       const [event] = await tx.select({ dateRevision: events.dateRevision })
         .from(events).leftJoin(calendarEvents, eq(events.calendarEventId, calendarEvents.id))
-        .where(and(eq(events.id, eventId), eq(events.published, true), gte(effectiveEndDate, todayInBelem())))
+        .where(and(eq(events.id, eventId), eq(events.published, true), gte(effectiveEndDate, todayInBelem()), visibleTo(account)))
         .for("no key update", { of: events });
       if (!event) return error("Este evento não está disponível na agenda.", 404);
       if (event.dateRevision !== dateRevision) {
@@ -159,6 +168,7 @@ export async function POST(request: Request) {
   }
   const { action, eventId, dateRevision = 1 } = input;
   const db = getDb();
+  if (action === "publish" || action === "audience") return saveAudience(input, action === "publish");
   if (action === "assign" || action === "remove-manual" || action === "unassign") return changeClosedTeam(input, action);
   if (action === "create" || action === "create-draft" || action === "create-calendar-card" || action === "update") {
     const details = eventDetails(input);
@@ -236,17 +246,16 @@ export async function POST(request: Request) {
       return json({ replies, selectionVersion: selectionVersion(replies) });
     }, { isolationLevel: "read committed" });
   }
-  if (action === "publish" || action === "unpublish" || action === "close" || action === "reopen") {
+  if (action === "unpublish" || action === "close" || action === "reopen") {
     if (typeof eventId !== "string" || !uuidPattern.test(eventId)) return error("Evento inválido.", 400);
-    const published = action === "publish";
     const closed = action === "close" ? true : action === "reopen" ? false : undefined;
     const [event] = await db.update(events).set({
-      published, closed, hasBeenPublished: published ? true : sql`${events.hasBeenPublished} OR ${events.published}`,
-    }).where(and(eq(events.id, eventId), published ? eq(events.closed, false) : undefined))
+      published: false, closed, hasBeenPublished: sql`${events.hasBeenPublished} OR ${events.published}`,
+    }).where(eq(events.id, eventId))
       .returning({ id: events.id, published: events.published, closed: events.closed });
     if (event) return json({ event });
     const [existing] = await db.select({ id: events.id }).from(events).where(eq(events.id, eventId));
-    return existing ? error("Reabra o card antes de publicar.", 409) : error("Este evento foi excluído.", 404);
+    return existing ? error("Atualize o evento e tente novamente.", 409) : error("Este evento foi excluído.", 404);
   }
   if (action === "remove") {
     if (typeof eventId !== "string" || !uuidPattern.test(eventId)) return error("Evento inválido.", 400);
@@ -255,6 +264,34 @@ export async function POST(request: Request) {
     return json({ ok: true });
   }
   return error("Solicitação inválida.", 400);
+}
+
+async function saveAudience(input: Record<string, unknown>, publish: boolean) {
+  const { eventId, audienceVersion, audience, recipientIds } = input;
+  if (typeof eventId !== "string" || !uuidPattern.test(eventId) || !isPositiveInteger(audienceVersion)
+    || (audience !== "team" && audience !== "selected") || !Array.isArray(recipientIds)
+    || recipientIds.length > 200 || recipientIds.some(id => typeof id !== "string" || !uuidPattern.test(id))
+    || new Set(recipientIds).size !== recipientIds.length || (audience === "team" && recipientIds.length > 0)
+    || (audience === "selected" && recipientIds.length === 0)) return error("Escolha quem poderá ver o evento.", 400);
+  return getDb().transaction(async (tx) => {
+    const [current] = await tx.select({ event: events, endDate: effectiveEndDate }).from(events)
+      .leftJoin(calendarEvents, eq(events.calendarEventId, calendarEvents.id))
+      .where(eq(events.id, eventId)).for("update", { of: events });
+    if (!current) return error("Este evento foi excluído.", 404);
+    if (current.event.audienceVersion !== audienceVersion) return error("O público do evento mudou. Reabra para conferir.", 409);
+    if (publish && (current.event.closed || current.endDate < todayInBelem())) return error("Não é possível publicar um evento encerrado ou concluído.", 409);
+    if (recipientIds.length) {
+      const selected = await tx.select({ id: photographers.id }).from(photographers)
+        .where(inArray(photographers.id, recipientIds as string[])).for("key share");
+      if (selected.length !== recipientIds.length) return error("Um fotógrafo foi excluído. Atualize a lista.", 409);
+    }
+    await tx.delete(eventRecipients).where(eq(eventRecipients.eventId, eventId));
+    if (recipientIds.length) await tx.insert(eventRecipients).values((recipientIds as string[]).map(photographerId => ({ eventId, photographerId })));
+    const [event] = await tx.update(events).set({ audience, audienceVersion: audienceVersion + 1,
+      ...(publish ? { published: true, hasBeenPublished: true } : {}) }).where(eq(events.id, eventId))
+      .returning({ id: events.id, published: events.published, closed: events.closed, audience: events.audience, audienceVersion: events.audienceVersion });
+    return json({ event: { ...event, recipientIds } });
+  });
 }
 
 async function changeClosedTeam(input: Record<string, unknown>, action: "assign" | "remove-manual" | "unassign") {
@@ -283,6 +320,8 @@ async function changeClosedTeam(input: Record<string, unknown>, action: "assign"
     } else if (accountId) {
       const [photo] = await tx.select({ id: photographers.id, name: photographers.name }).from(photographers).where(eq(photographers.id, accountId));
       if (!photo) return error("Fotógrafo não encontrado.", 404);
+      await tx.insert(eventRecipients).values({ eventId, photographerId: accountId }).onConflictDoNothing();
+      await tx.update(events).set({ audienceVersion: sql`${events.audienceVersion} + 1` }).where(eq(events.id, eventId));
       await tx.insert(responses).values({ eventId, participantId: photo.id, name: photo.name, available: false, dateRevision, selection: "confirmed", assignedByAdmin: true })
         .onConflictDoUpdate({ target: [responses.eventId, responses.participantId],
           set: { name: photo.name, available: sql`${responses.dateRevision} = ${dateRevision} and ${responses.available}`,

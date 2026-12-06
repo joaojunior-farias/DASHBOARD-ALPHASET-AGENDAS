@@ -13,11 +13,11 @@ export type EventDetails = {
   sport: Sport;
   location: string;
 };
-export type AgendaEvent = Omit<EventDetails, "location"> & { id: string; location: string | null; dateRevision: number; published: boolean; endDate?: string };
+export type AgendaEvent = Omit<EventDetails, "location"> & { id: string; location: string | null; dateRevision: number; published: boolean; endDate?: string; completed?: boolean };
 export type Reply = { name: string; available: boolean; assignedByAdmin?: boolean; selection: "confirmed" | "declined" | null };
 export type AdminReply = Reply & { id: string; accountId: string | null };
 export type PhotographerEvent = AgendaEvent & { reply: Reply | null; needsReconfirmation: boolean };
-export type AdminEvent = AgendaEvent & { hasBeenPublished: boolean; closed: boolean; replies: AdminReply[]; manual: { id: string; name: string }[]; selectionVersion?: string };
+export type AdminEvent = AgendaEvent & { hasBeenPublished: boolean; closed: boolean; audience: "team" | "selected"; audienceVersion: number; recipientIds: string[]; replies: AdminReply[]; manual: { id: string; name: string }[]; selectionVersion?: string };
 export type PhotographerAgenda = { events: PhotographerEvent[] };
 export type AdminAgenda = { events: AdminEvent[]; invite: string };
 
@@ -47,12 +47,12 @@ export function isPastEvent(event: { date: string; endDate?: string }, currentDa
   return event.date < currentDate && (!event.endDate || event.endDate < currentDate);
 }
 
-export function adminEventState(event: AdminEvent, currentDate: string): "active" | "closed" | "past" {
-  if (isPastEvent(event, currentDate)) return "past";
+export function adminEventState(event: Pick<AdminEvent, "date" | "endDate" | "completed" | "closed">, currentDate: string): "active" | "closed" | "completed" {
+  if (event.completed || isPastEvent(event, currentDate)) return "completed";
   return event.closed ? "closed" : "active";
 }
 
-export function inAdminView(event: AdminEvent, view: "active" | "closed" | "past", currentDate: string) {
+export function inAdminView(event: AdminEvent, view: "active" | "closed" | "completed", currentDate: string) {
   return adminEventState(event, currentDate) === view;
 }
 

@@ -8,11 +8,12 @@ import { apiRequest, Dialog, LogoutButton, PasswordChangeFields, readNewPassword
 import { ClosedTeam } from "./closed-team";
 import { DashboardShell } from "./dashboard-shell";
 import { useToday } from "./use-today";
+import { EventAudience, type AudienceChoice } from "./event-audience";
 import { useEffect, useRef, useState } from "react";
 import {
   type AdminAgenda, type AdminEvent, type AdminReply, type AgendaEvent, type EventDetails,
   type PhotographerAgenda, type PhotographerEvent, type Reply, type Sport,
-  describeDate, inAdminView, isPastEvent, monthLabel, PERIODS, shiftMonth, SPORTS, suggestedPeriod, today,
+  adminEventState, describeDate, inAdminView, isPastEvent, monthLabel, PERIODS, shiftMonth, SPORTS, suggestedPeriod, today,
 } from "./agenda-model";
 
 type Mode = "admin" | "photographer";
@@ -25,6 +26,7 @@ type Panel =
   | { kind: "event"; event?: AdminEvent }
   | { kind: "replies"; eventId: string }
   | { kind: "registrations"; eventId: string; view: RegistrationView }
+  | { kind: "audience"; eventId: string; publish: boolean }
   | { kind: "reply"; event: PhotographerEvent; available?: boolean }
   | { kind: "invite" }
   | { kind: "remove"; event: AdminEvent; fromReplies?: boolean };
@@ -67,12 +69,13 @@ function EventMetadata({ event, showYear = false }: { event: AgendaEvent; showYe
   );
 }
 
-function EventCard({ event, currentDate, showYear, onReplies, onRegistrations, onEdit, onRemove, onPublish, onReply }: {
+function EventCard({ event, currentDate, showYear, onReplies, onRegistrations, onAudience, onEdit, onRemove, onPublish, onReply }: {
   event: AdminEvent | PhotographerEvent;
   currentDate: string;
   showYear: boolean;
   onReplies: (eventId: string) => void;
   onRegistrations: (eventId: string, view: RegistrationView) => void;
+  onAudience: (eventId: string) => void;
   onEdit: (event: AdminEvent) => void;
   onRemove: (event: AdminEvent) => void;
   onPublish: (eventId: string, action: PublicationAction) => Promise<void>;
@@ -86,9 +89,9 @@ function EventCard({ event, currentDate, showYear, onReplies, onRegistrations, o
   const selection = admin ? null : event.reply?.selection;
   const published = event.published !== false;
   const closed = admin && event.closed;
-  const past = admin && isPastEvent(event, currentDate);
+  const past = admin && adminEventState(event, currentDate) === "completed";
   const hasBeenPublished = admin && (published || event.hasBeenPublished || closed);
-  const cardColor = past ? "event-past" : closed ? "event-closed" : selection;
+  const cardColor = past ? "event-completed" : closed ? "event-closed" : selection;
   return (
     <article className={cardColor ? `event-card ${cardColor}` : "event-card"}>
       <div className="card-top">
@@ -113,6 +116,7 @@ function EventCard({ event, currentDate, showYear, onReplies, onRegistrations, o
             </div>
           )}
           <div className="event-admin-actions">
+            {!past && <button className="button outline full" onClick={() => onAudience(event.id)}><Users size={16} /> Quem pode ver</button>}
             {hasBeenPublished && <button className="button outline full" onClick={() => onReplies(event.id)}>{closed ? "Montar escala" : "Selecionar fotógrafos"} <ArrowRight size={17} /></button>}
             <button className="button outline" aria-label="Editar evento" onClick={() => onEdit(event)}><Pencil size={16} />Editar</button>
             <button className="button outline danger-light" aria-label="Excluir evento" onClick={() => onRemove(event)}><Trash2 size={16} />Excluir</button>
@@ -148,12 +152,12 @@ function EventCard({ event, currentDate, showYear, onReplies, onRegistrations, o
   );
 }
 
-export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false, pastOnly = false }: {
-  mode: Mode; initialEventId?: string; initialPanel?: "event" | "invite"; closedOnly?: boolean; pastOnly?: boolean;
+export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false, completedOnly = false }: {
+  mode: Mode; initialEventId?: string; initialPanel?: "event" | "invite"; closedOnly?: boolean; completedOnly?: boolean;
 }) {
   const admin = mode === "admin";
   const currentDate = useToday();
-  const [adminView, setAdminView] = useState<"active" | "closed" | "past">(closedOnly ? "closed" : pastOnly ? "past" : "active");
+  const [adminView, setAdminView] = useState<"active" | "closed" | "completed">(closedOnly ? "closed" : completedOnly ? "completed" : "active");
   const [adminData, setAdminData] = useState<AdminAgenda | null>(null);
   const [photoEvents, setPhotoEvents] = useState<PhotographerEvent[] | null>(null);
   const [photoView, setPhotoView] = useState<PhotoView>("pending");
@@ -187,7 +191,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
             const card = data.events.find((event) => event.id === initialCard.current);
             initialCard.current = undefined;
             if (card) {
-              setAdminView(isPastEvent(card) ? "past" : card.closed ? "closed" : "active");
+              setAdminView(adminEventState(card, today()));
               setMonth(card.date.slice(0, 7));
               setPagePosition(card.id);
             }
@@ -267,7 +271,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
   const photoMonths = [...new Set([
     currentMonth, shiftMonth(currentMonth, 1), month, ...(pendingEvents ?? []).map((event) => event.date.slice(0, 7)),
   ])].sort();
-  const selected = panel?.kind === "replies" || panel?.kind === "registrations" ? adminData?.events.find((event) => event.id === panel.eventId) : undefined;
+  const selected = panel?.kind === "replies" || panel?.kind === "registrations" || panel?.kind === "audience" ? adminData?.events.find((event) => event.id === panel.eventId) : undefined;
   const invite = adminData?.invite.split("#", 1)[0] ?? "";
   const reconfirmationsElsewhere = pendingEvents?.filter((event) => event.needsReconfirmation && !event.date.startsWith(month)) ?? [];
   const replyEvent = panel?.kind === "reply" ? currentPhotoEvents?.find((event) => event.id === panel.event.id) : undefined;
@@ -319,7 +323,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
       };
     });
     setMonth(event.date.slice(0, 7));
-    setAdminView(isPastEvent(event, currentDate) ? "past" : event.closed ? "closed" : "active");
+    setAdminView(adminEventState(event, currentDate));
     setPagePosition(event.id);
     if (dateChanged && event.published !== false) finish("Data alterada. A equipe precisa responder novamente.");
     else finish(existing ? "Evento atualizado." : "Rascunho salvo.");
@@ -371,6 +375,10 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
   }
 
   async function publishEvent(id: string, action: PublicationAction) {
+    if (action === "publish") {
+      setPanel({ kind: "audience", eventId: id, publish: true });
+      return;
+    }
     const { event: state } = await apiRequest<{ event: { published: boolean; closed: boolean } }>({ action, eventId: id }).catch(refreshOnConflict);
     setAdminData((data) => data && {
       ...data,
@@ -379,6 +387,14 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
     const messages = { publish: "Evento publicado na agenda da equipe.", unpublish: "Evento despublicado.", close: "Card encerrado.", reopen: "Card reaberto como despublicado." };
     if (action === "close") setPanel({ kind: "replies", eventId: id });
     finish(messages[action], false);
+  }
+
+  async function saveAudience(event: AdminEvent, choice: AudienceChoice, publish: boolean) {
+    const { event: state } = await apiRequest<{ event: Pick<AdminEvent, "audience" | "audienceVersion" | "recipientIds" | "published" | "closed"> }>({
+      ...choice, eventId: event.id, action: publish ? "publish" : "audience",
+    }).catch(refreshOnConflict);
+    setAdminData(data => data && { ...data, events: data.events.map(item => item.id === event.id ? { ...item, ...state, hasBeenPublished: state.published || item.hasBeenPublished } : item) });
+    finish(publish ? "Evento publicado para o público selecionado." : "Público do evento atualizado.");
   }
 
   async function saveRoster(event: AdminEvent, values: Record<string, unknown>) {
@@ -395,7 +411,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
         <section className={`hero${admin ? " hero-dashboard" : ""}`} aria-labelledby="page-title">
           <div className="hero-content">
             <span className="hero-label"><CalendarDays size={16} />{admin ? "GESTÃO DE EVENTOS" : "AGENDA DA EQUIPE"}</span>
-            <h1 id="page-title">{admin && adminView === "closed" ? "Eventos encerrados" : admin && adminView === "past" ? "Eventos antigos" : admin ? "Painel de eventos" : "Agenda Alpha Set"}</h1>
+            <h1 id="page-title">{admin && adminView === "closed" ? "Eventos encerrados" : admin && adminView === "completed" ? "Eventos concluídos" : admin ? "Painel de eventos" : "Agenda Alpha Set"}</h1>
             <p>{admin ? "Cadastre eventos e acompanhe a disponibilidade da equipe." : "Veja os próximos eventos e informe sua disponibilidade."}</p>
           </div>
         </section>
@@ -468,6 +484,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
                   {visibleEntries.map((event) => <EventCard key={event.id} event={event} currentDate={currentDate} showYear={history}
                     onReplies={(eventId) => setPanel({ kind: "replies", eventId })}
                     onRegistrations={(eventId, view) => setPanel({ kind: "registrations", eventId, view })}
+                    onAudience={(eventId) => setPanel({ kind: "audience", eventId, publish: false })}
                     onEdit={(event) => setPanel({ kind: "event", event })}
                     onRemove={(event) => setPanel({ kind: "remove", event })}
                     onPublish={publishEvent}
@@ -484,7 +501,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
             ) : (
               <div className="empty">
                 <div className="empty-icon"><CalendarDays size={26} /></div>
-                <h3>{history ? "Nenhuma resposta neste filtro" : admin && adminView === "closed" ? "Nenhum evento encerrado neste mês" : admin && adminView === "past" ? "Nenhum evento antigo neste mês" : admin ? "Nenhum evento neste mês" : "Nenhum evento para responder neste mês"}</h3>
+                <h3>{history ? "Nenhuma resposta neste filtro" : admin && adminView === "closed" ? "Nenhum evento encerrado neste mês" : admin && adminView === "completed" ? "Nenhum evento concluído neste mês" : admin ? "Nenhum evento neste mês" : "Nenhum evento para responder neste mês"}</h3>
                 {admin && alternateMonth && <button className="button outline" onClick={() => showMonth(alternateMonth)}>
                   {monthLabel(alternateMonth)} <ArrowRight size={17} />
                 </button>}
@@ -523,7 +540,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
 
   return (
     <div className="site">
-      {admin ? <DashboardShell area={adminView === "closed" ? "closed" : adminView === "past" ? "past" : "team"}
+      {admin ? <DashboardShell area={adminView === "closed" ? "closed" : adminView === "completed" ? "completed" : "team"}
         createCard={adminView === "active" && canStart ? () => setPanel({ kind: "event" }) : undefined}
         showAgendaLink={canStart ? () => setPanel({ kind: "invite" }) : undefined}>{content}</DashboardShell> : <>
         <header className="topbar"><div className="topbar-inner">
@@ -535,6 +552,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
       {panel && (
         <Dialog key={panel.kind} close={() => setPanel(null)}>
           {panel.kind === "event" && <EventForm existing={panel.event} month={month} save={(values) => saveEvent(values, panel.event)} />}
+          {panel.kind === "audience" && selected && <EventAudience key={`${selected.id}:${selected.audienceVersion}`} event={selected} publish={panel.publish} save={choice => saveAudience(selected, choice, panel.publish)} />}
           {panel.kind === "replies" && selected && (
             <div>
               <SportTag sport={selected.sport} />
@@ -560,7 +578,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
               <RegistrationList event={selected} view={panel.view} review={saveSelection} />
             </div>
           )}
-          {(panel.kind === "replies" || panel.kind === "registrations") && !selected && <h2 id="dialog-title">Evento removido</h2>}
+          {(panel.kind === "replies" || panel.kind === "registrations" || panel.kind === "audience") && !selected && <h2 id="dialog-title">Evento removido</h2>}
           {panel.kind === "reply" && (replyEvent?.published ? (
             <ResponseForm key={replyEvent.dateRevision} event={replyEvent}
               available={replyEvent.dateRevision === panel.event.dateRevision ? panel.available : undefined}
@@ -598,7 +616,7 @@ function PublicationForm({ published, closed, past, hasBeenPublished, save }: {
   published: boolean; closed: boolean; past: boolean; hasBeenPublished: boolean; save: (action: PublicationAction) => Promise<void>;
 }) {
   const { busy, error, submit } = useSubmit();
-  if (past) return <div className="publish-event"><span className="event-total">Evento antigo</span></div>;
+  if (past) return <div className="publish-event"><span className="event-total">Concluído</span></div>;
   const action = closed ? "reopen" : published ? "unpublish" : "publish";
   const label = closed ? "Reabrir" : published ? "Despublicar" : "Publicar";
   return (

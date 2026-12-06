@@ -24,9 +24,19 @@ O **Calendário** do dashboard é a agenda interna de trabalho. A aba **Configur
 
 A agenda e o painel mostram até nove cards por página e usam cabeçalhos em degradê, sem fotografia. Na virada do dia em **America/Belem**, eventos passados deixam de aparecer no portal da equipe, tanto em **Para responder** quanto em **Minhas respostas**, independentemente da aprovação. Eventos vinculados a um período do calendário permanecem até o último dia. Os registros e respostas são preservados no banco; o servidor também rejeita respostas para eventos passados.
 
-No dashboard, **Cards da equipe** mostra apenas cards que ainda não passaram e não foram encerrados. **Eventos encerrados** reúne somente os cards encerrados manualmente cuja data ainda não passou. Depois do último dia, o card sai dessa guia e aparece exclusivamente em **Eventos antigos**, com o status visual **Evento antigo**, mesmo que tenha sido encerrado antes. Todas as guias do dashboard mostram até nove cards por página. No calendário, eventos passados continuam visíveis em cinza, mantendo o status original para consulta. A indicação de passado é atualizada automaticamente, inclusive quando a página permanece aberta na virada do dia.
+No dashboard, **Cards da equipe** mostra somente cards que ainda não foram concluídos nem encerrados. **Eventos encerrados** reúne os cards encerrados manualmente cuja data ainda não passou. Depois do último dia, o card sai dessa guia e aparece em **Eventos concluídos**, com o status **Concluído**. A opção **Concluído** em **Eventos por status** abre a mesma lista. Todas as guias mostram até nove cards por página. No calendário, o status efetivo dos eventos passados também é Concluído e eles continuam em cinza. A conclusão é calculada pela data em America/Belem e acompanha a virada do dia com a página aberta, sem depender de uma tarefa agendada.
 
-Ao abrir um evento do calendário, **Excluir evento** pede confirmação. A exclusão remove aquela ocorrência e, se houver, o card vinculado, suas respostas e sua escala, em uma única transação. As outras ocorrências semanais e o cadastro do cliente são preservados. Essas mudanças não exigem migração do banco.
+Ao abrir um evento do calendário, **Excluir evento** pede confirmação. A exclusão remove aquela ocorrência e, se houver, o card vinculado, suas respostas e sua escala, em uma única transação. As outras ocorrências semanais e o cadastro do cliente são preservados.
+
+## Público dos eventos e contas
+
+Ao clicar em **Publicar**, escolha **Equipe padrão** ou **Escolher fotógrafos**. A equipe padrão inclui as contas atuais e futuras que não estejam restritas. Na seleção individual, use **Marcar todos**, **Desmarcar todos** ou marque os nomes desejados. Apenas as pessoas selecionadas conseguem ler ou responder ao evento. **Quem pode ver** permite ajustar o público depois, inclusive retirando o acesso de quem já respondeu; a resposta anterior é preservada para o administrador. Mudanças concorrentes do público exigem reabrir a seleção.
+
+Em **Usuários**, a conta master pode abrir **Visibilidade** de um fotógrafo e marcar **Mostrar somente eventos em que eu selecionar esta pessoa**. Esse fotógrafo fica fora das publicações gerais, inclusive das que já existiam, até ser selecionado explicitamente em um evento. A montagem manual da escala também concede acesso ao fotógrafo escalado. A escolha do público não aprova a participação automaticamente.
+
+A conta master também pode **Excluir usuário**, com confirmação, tanto para operadores do dashboard quanto para fotógrafos. As sessões são revogadas e o histórico anterior de participação permanece. A conta master, configurada por variáveis de ambiente, não pode ser excluída pela tela.
+
+Esta evolução inclui a migração **012_event_audience.sql**. Execute `npm run db:migrate` no backend antes de iniciar a versão nova; no Railway, o comando de pré-deploy já documentado aplica essa migração. Não é necessário cadastrar novamente os usuários ou eventos existentes: o público inicial é Equipe padrão e nenhuma conta nasce restrita.
 
 Rascunhos aparecem no dashboard. Ao publicar, o evento entra na lista de quem ainda precisa responder. Despublicar encerra as inscrições e mantém o evento no histórico de quem já respondeu. As respostas podem ser alteradas enquanto o evento estiver publicado.
 

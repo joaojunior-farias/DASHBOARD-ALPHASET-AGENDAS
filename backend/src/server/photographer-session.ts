@@ -31,7 +31,7 @@ export function readPhotographerSessionHash(request: Request) {
 export async function signedInPhotographer(request: Request) {
   const hash = readPhotographerSessionHash(request);
   if (!hash) return null;
-  const [account] = await getDb().select({ id: photographers.id, name: photographers.name })
+  const [account] = await getDb().select({ id: photographers.id, name: photographers.name, onlySelectedEvents: photographers.onlySelectedEvents })
     .from(photographerSessions)
     .innerJoin(photographers, eq(photographers.id, photographerSessions.photographerId))
     .where(and(eq(photographerSessions.tokenHash, hash), gt(photographerSessions.expiresAt, new Date()), eq(photographers.mustChangePassword, false)));

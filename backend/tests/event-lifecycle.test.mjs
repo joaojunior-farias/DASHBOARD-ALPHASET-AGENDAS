@@ -39,6 +39,7 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
     }
     const agenda = await import("../dist/agenda.js");
     const calendar = await import("../dist/calendar.js");
+    const users = await import("../dist/users.js");
     const { todayInBelem } = await import("../dist/event-dates.js");
     const { newAdminSession } = await import("../dist/server/admin-session.js");
     const { newPhotographerSession } = await import("../dist/server/photographer-session.js");
@@ -93,6 +94,78 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
     await t.test("resposta atrasada é rejeitada pelo servidor", async () => {
       assert.equal((await agenda.POST(request("agenda", { action: "reply", eventId: oldIds[0], available: true }, true))).status, 404);
       assert.equal((await agenda.POST(request("agenda", { action: "reply", eventId: todayId, available: true }, true))).status, 200);
+    });
+    await t.test("eventos passados usam o status Concluído no calendário e no dashboard", async () => {
+      const calendarId = await seedCalendar(shift(-1));
+      const calendarRequest = request("calendario");
+      const result = await calendar.GET(new Request(calendarRequest.url + "?mes=" + shift(-1).slice(0, 7), { headers: calendarRequest.headers }));
+      const data = await result.json();
+      const completed = data.options.find(option => option.code === "completed");
+      assert.ok(completed);
+      assert.equal(data.events.find(event => event.id === calendarId).statusId, completed.id);
+      const admin = await (await agenda.GET(request("agenda"))).json();
+      assert.equal(admin.events.find(event => event.id === oldIds[0]).completed, true);
+      assert.equal(admin.events.find(event => event.id === todayId).completed, false);
+    });
+
+    const guestId = randomUUID();
+    await client.query("INSERT INTO photographers(id,name,email,password_salt,password_hash,only_selected_events) VALUES($1,'Convidado','convidado@example.test','00','00',true)", [guestId]);
+    const guestSession = newPhotographerSession(guestId);
+    await client.query("INSERT INTO photographer_sessions(token_hash,photographer_id,expires_at) VALUES($1,$2,$3)", [guestSession.data.tokenHash, guestId, guestSession.data.expiresAt]);
+    const guestCookie = `alpha_set_fotografo=${guestSession.token}`;
+    const operatorId = randomUUID();
+    await client.query("INSERT INTO dashboard_users(id,username_key,password_salt,password_hash) VALUES($1,'operador_teste','00','00')", [operatorId]);
+    const operatorCookie = `alpha_set_admin=${newAdminSession({ role: "operator", subject: operatorId, version: 1 })}`;
+    const restrictedCard = await seedCard(current, undefined, false);
+    await t.test("fotógrafo restrito não vê publicações gerais nem acessa por ID", async () => {
+      const list = await (await agenda.GET(request("agenda", null, true, guestCookie))).json();
+      assert.deepEqual(list.events, []);
+      assert.equal((await agenda.POST(request("agenda", { action: "reply", eventId: todayId, available: true }, true, guestCookie))).status, 404);
+    });
+    await t.test("publicar para selecionados limita leitura e resposta no servidor", async () => {
+      const published = await agenda.POST(request("agenda", { action: "publish", eventId: restrictedCard, audienceVersion: 1, audience: "selected", recipientIds: [guestId] }));
+      assert.equal(published.status, 200);
+      const normal = await (await agenda.GET(request("agenda", null, true))).json();
+      assert.equal(normal.events.some(event => event.id === restrictedCard), false);
+      const guest = await (await agenda.GET(request("agenda", null, true, guestCookie))).json();
+      assert.equal(guest.events.some(event => event.id === restrictedCard), true);
+      assert.equal((await agenda.POST(request("agenda", { action: "reply", eventId: restrictedCard, available: true }, true))).status, 404);
+      assert.equal((await agenda.POST(request("agenda", { action: "reply", eventId: restrictedCard, available: true }, true, guestCookie))).status, 200);
+    });
+    await t.test("trocar público revoga acesso mesmo após uma resposta e protege alterações concorrentes", async () => {
+      const change = { action: "audience", eventId: restrictedCard, audienceVersion: 2, audience: "selected", recipientIds: [photoId] };
+      assert.equal((await agenda.POST(request("agenda", change))).status, 200);
+      assert.equal((await agenda.POST(request("agenda", change))).status, 409);
+      const guest = await (await agenda.GET(request("agenda", null, true, guestCookie))).json();
+      assert.equal(guest.events.some(event => event.id === restrictedCard), false);
+      assert.equal((await agenda.POST(request("agenda", { action: "reply", eventId: restrictedCard, available: false }, true, guestCookie))).status, 404);
+      assert.equal((await client.query("SELECT id FROM responses WHERE event_id=$1 AND participant_id=$2", [restrictedCard, guestId])).rowCount, 1);
+    });
+    await t.test("modo individual é alterado só pelo master e afeta a sessão atual", async () => {
+      const choice = { action: "visibility", id: photoId, onlySelectedEvents: true };
+      assert.equal((await users.POST(request("usuarios", choice, false, operatorCookie))).status, 403);
+      assert.equal((await users.POST(request("usuarios", choice))).status, 200);
+      const list = await (await agenda.GET(request("agenda", null, true))).json();
+      assert.deepEqual(list.events.map(event => event.id), [restrictedCard]);
+      assert.equal((await users.POST(request("usuarios", { ...choice, onlySelectedEvents: false }))).status, 200);
+    });
+    await t.test("público inválido ou vazio não publica evento", async () => {
+      const input = { action: "publish", eventId: restrictedCard, audienceVersion: 3, audience: "selected" };
+      assert.equal((await agenda.POST(request("agenda", { ...input, recipientIds: [] }))).status, 400);
+      assert.equal((await agenda.POST(request("agenda", { ...input, recipientIds: [randomUUID()] }))).status, 409);
+      assert.equal((await agenda.POST(request("agenda", { ...input, recipientIds: [photoId, photoId] }))).status, 400);
+    });
+    await t.test("excluir usuário revoga sessões e permissões preservando participações", async () => {
+      await client.query("INSERT INTO event_recipients(event_id,photographer_id) VALUES($1,$2)", [restrictedCard, guestId]);
+      const remove = { action: "remove", kind: "photographer", id: guestId };
+      assert.equal((await users.POST(request("usuarios", remove, false, operatorCookie))).status, 403);
+      assert.equal((await users.POST(request("usuarios", remove))).status, 200);
+      assert.equal((await agenda.GET(request("agenda", null, true, guestCookie))).status, 401);
+      assert.equal((await client.query("SELECT 1 FROM event_recipients WHERE photographer_id=$1", [guestId])).rowCount, 0);
+      assert.equal((await client.query("SELECT 1 FROM responses WHERE participant_id=$1", [guestId])).rowCount, 1);
+      assert.equal((await users.POST(request("usuarios", { action: "remove", kind: "operator", id: "master" }))).status, 400);
+      assert.equal((await users.POST(request("usuarios", { action: "remove", kind: "operator", id: operatorId }))).status, 200);
+      assert.equal((await agenda.GET(request("agenda", null, false, operatorCookie))).status, 401);
     });
     await t.test("exclusão exige sessão e versão atual", async () => {
       const input = { action: "remove", id: extendedCalendar, version: 1 };

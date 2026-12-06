@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest, Dialog, LogoutButton, TeamMark, useSubmit } from "./agenda-ui";
 
-type WorkStatus = { id: string; name: string; color: string | null };
+type WorkStatus = { id: string; name: string; code?: string | null; color: string | null };
 type Profile = { name: string; avatar: string | null; role: "master" | "operator"; statuses: WorkStatus[] };
-type Area = "team" | "closed" | "past" | "calendar" | "settings" | "users" | "clients";
+type Area = "team" | "closed" | "completed" | "calendar" | "settings" | "users" | "clients";
 
 export function DashboardShell({ area, statusId, statuses, createCard, showAgendaLink, children }: {
   area: Area; statusId?: string; statuses?: WorkStatus[]; createCard?: () => void; showAgendaLink?: () => void; children: React.ReactNode;
@@ -49,7 +49,7 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
           {createCard ? <button onClick={() => { setMenuOpen(false); createCard(); }}><Plus size={17} /> Novo card</button>
             : <Link href="/?novo=1"><Plus size={17} /> Novo card</Link>}
           <Link href="/?encerrados=1" aria-current={area === "closed" ? "page" : undefined}><Archive size={17} /> Eventos encerrados</Link>
-          <Link href="/?antigos=1" aria-current={area === "past" ? "page" : undefined}><History size={17} /> Eventos antigos</Link>
+          <Link href="/?concluidos=1" aria-current={area === "completed" ? "page" : undefined}><History size={17} /> Eventos concluídos</Link>
           {showAgendaLink ? <button onClick={() => { setMenuOpen(false); showAgendaLink(); }}><Link2 size={17} /> Link da agenda</button>
             : <Link href="/?link=1"><Link2 size={17} /> Link da agenda</Link>}
 
@@ -57,7 +57,7 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
           <Link href="/calendario" aria-current={area === "calendar" && !statusId ? "page" : undefined}><CalendarDays size={17} /> Calendário</Link>
           <details open={Boolean(statusId)}>
             <summary>Eventos por status</summary>
-            {statusLinks.map((status) => <Link key={status.id} href={`/calendario?status=${status.id}`} aria-current={area === "calendar" && statusId === status.id ? "page" : undefined}>
+            {statusLinks.map((status) => <Link key={status.id} href={status.code === "completed" ? "/?concluidos=1" : `/calendario?status=${status.id}`} aria-current={(status.code === "completed" ? area === "completed" : area === "calendar" && statusId === status.id) ? "page" : undefined}>
               <span className="dashboard-status-dot" data-color={status.color} />{status.name}
             </Link>)}
           </details>

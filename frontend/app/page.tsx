@@ -4,7 +4,7 @@ import { requestSite } from "@/server/config";
 import { dashboardRole } from "@/server/dashboard-session";
 import { Agenda } from "./agenda";
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ evento?: string | string[]; novo?: string; link?: string; encerrados?: string; antigos?: string }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ evento?: string | string[]; novo?: string; link?: string; encerrados?: string; antigos?: string; concluidos?: string }> }) {
   const incoming = await headers();
   const site = requestSite(incoming);
   if (!site) notFound();
@@ -12,11 +12,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const role = await dashboardRole(incoming);
   if (!role) redirect("/entrar");
-  const { evento, novo, link, encerrados, antigos } = await searchParams;
+  const { evento, novo, link, encerrados, antigos, concluidos } = await searchParams;
   const initialEventId = typeof evento === "string" ? evento : undefined;
   const initialPanel = novo === "1" ? "event" : link === "1" ? "invite" : undefined;
   const closedOnly = encerrados === "1";
-  const pastOnly = !closedOnly && antigos === "1";
-  return <Agenda key={JSON.stringify([initialEventId, initialPanel, closedOnly, pastOnly])} mode="admin"
-    initialEventId={initialEventId} initialPanel={initialPanel} closedOnly={closedOnly} pastOnly={pastOnly} />;
+  const completedOnly = !closedOnly && (concluidos === "1" || antigos === "1");
+  return <Agenda key={JSON.stringify([initialEventId, initialPanel, closedOnly, completedOnly])} mode="admin"
+    initialEventId={initialEventId} initialPanel={initialPanel} closedOnly={closedOnly} completedOnly={completedOnly} />;
 }

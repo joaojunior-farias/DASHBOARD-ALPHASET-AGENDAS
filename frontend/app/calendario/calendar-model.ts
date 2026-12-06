@@ -6,6 +6,10 @@ export type CalendarEvent = {
   distancesKm: number[]; version: number; cardId: string | null;
 };
 
+export function calendarStatusId(event: CalendarEvent, currentDate: string, completedId?: string) {
+  return completedId && event.endDate < currentDate ? completedId : event.statusId;
+}
+
 export function datesInGrid(month: string) {
   const first = new Date(`${month}-01T12:00:00Z`);
   const start = new Date(first);

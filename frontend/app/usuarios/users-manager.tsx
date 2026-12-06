@@ -1,15 +1,16 @@
 "use client";
 
-import { Check, KeyRound, UserPlus } from "lucide-react";
+import { Check, Eye, KeyRound, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CreateUserForm } from "../agenda";
 import { apiRequest, Dialog, RequestError, useSubmit } from "../agenda-ui";
 import { DashboardShell } from "../dashboard-shell";
 
 type Operator = { id: string; name: string; mustChangePassword: boolean };
-type Photographer = Operator & { email: string };
+type Photographer = Operator & { email: string; onlySelectedEvents: boolean };
 type Accounts = { users: Operator[]; photographers: Photographer[]; resetAvailable: boolean };
-type Panel = { kind: "create" } | { kind: "operator" | "photographer"; account: Operator };
+type AccountAction = "reset" | "remove" | "visibility";
+type Panel = { kind: "create" } | { kind: "operator" | "photographer"; action: AccountAction; account: Operator & { onlySelectedEvents?: boolean } };
 
 export function UsersManager() {
   const [accounts, setAccounts] = useState<Accounts | null>(null);
@@ -43,6 +44,20 @@ export function UsersManager() {
     setNotice("Senha redefinida. A troca será exigida no próximo acesso.");
   }
 
+  async function removeUser(target: Exclude<Panel, { kind: "create" }>) {
+    await apiRequest({ action: "remove", kind: target.kind, id: target.account.id }, "/api/usuarios");
+    setPanel(null);
+    setReload(value => value + 1);
+    setNotice("Usuário excluído. O acesso foi encerrado.");
+  }
+
+  async function saveVisibility(target: Exclude<Panel, { kind: "create" }>, onlySelectedEvents: boolean) {
+    await apiRequest({ action: "visibility", id: target.account.id, onlySelectedEvents }, "/api/usuarios");
+    setPanel(null);
+    setReload(value => value + 1);
+    setNotice("Visibilidade dos eventos atualizada.");
+  }
+
   return <DashboardShell area="users">
     <main className="main users-page">
       <div className="users-heading">
@@ -54,9 +69,9 @@ export function UsersManager() {
       {accounts && <>
         {!accounts.resetAvailable && <p className="dialog-subtitle">Para habilitar o reset, configure <code>USER_RESET_PASSWORD</code> no backend com 12 a 256 caracteres.</p>}
         <AccountList title="Usuários do dashboard" entries={accounts.users} resetAvailable={accounts.resetAvailable}
-          select={(account) => setPanel({ kind: "operator", account })} />
+          select={(account, action) => setPanel({ kind: "operator", action, account })} />
         <AccountList title="Fotógrafos cadastrados" entries={accounts.photographers} resetAvailable={accounts.resetAvailable}
-          select={(account) => setPanel({ kind: "photographer", account })} />
+          select={(account, action) => setPanel({ kind: "photographer", action, account })} />
       </>}
     </main>
     {panel && <Dialog close={() => setPanel(null)}>
@@ -65,24 +80,56 @@ export function UsersManager() {
         setReload((value) => value + 1);
         setPanel(null);
         setNotice("Usuário cadastrado.");
-      }} /> : <ResetForm name={panel.account.name} reset={() => resetPassword(panel)} />}
+      }} /> : panel.action === "remove" ? <RemoveUserForm name={panel.account.name} remove={() => removeUser(panel)} />
+        : panel.action === "visibility" ? <VisibilityForm name={panel.account.name} initial={Boolean(panel.account.onlySelectedEvents)} save={value => saveVisibility(panel, value)} />
+        : <ResetForm name={panel.account.name} reset={() => resetPassword(panel)} />}
     </Dialog>}
     {notice && <div className="toast" role="status"><Check size={18} />{notice}</div>}
   </DashboardShell>;
 }
 
 function AccountList({ title, entries, resetAvailable, select }: {
-  title: string; entries: (Operator & { email?: string })[]; resetAvailable: boolean; select: (account: Operator) => void;
+  title: string; entries: (Operator & { email?: string; onlySelectedEvents?: boolean })[]; resetAvailable: boolean;
+  select: (account: Operator & { onlySelectedEvents?: boolean }, action: AccountAction) => void;
 }) {
   return <section className="users-section">
     <h2>{title}</h2>
     {entries.length ? <ul className="users-list">{entries.map((entry) => <li key={entry.id}>
       <div><strong>{entry.name}</strong>{entry.email && <small>{entry.email}</small>}
         {entry.mustChangePassword && <small>Troca de senha pendente</small>}
+        {entry.onlySelectedEvents !== undefined && <small>{entry.onlySelectedEvents ? "Somente eventos selecionados" : "Equipe padrão"}</small>}
       </div>
-      <button className="button outline" type="button" disabled={!resetAvailable} onClick={() => select(entry)}><KeyRound size={16} /> Resetar senha</button>
+      <div className="publication-buttons">
+        {entry.onlySelectedEvents !== undefined && <button className="button outline" type="button" onClick={() => select(entry, "visibility")}><Eye size={16} /> Visibilidade</button>}
+        <button className="button outline" type="button" disabled={!resetAvailable} onClick={() => select(entry, "reset")}><KeyRound size={16} /> Resetar senha</button>
+        <button className="button outline danger-light" type="button" onClick={() => select(entry, "remove")}><Trash2 size={16} /> Excluir usuário</button>
+      </div>
     </li>)}</ul> : <p className="dialog-subtitle">Nenhuma conta cadastrada.</p>}
   </section>;
+}
+
+function RemoveUserForm({ name, remove }: { name: string; remove: () => Promise<void> }) {
+  const { busy, error, submit } = useSubmit();
+  return <form method="post" onSubmit={event => void submit(event, remove)}>
+    <h2 id="dialog-title">Excluir usuário?</h2>
+    <p className="dialog-subtitle">A conta de {name} será excluída e perderá o acesso imediatamente. Esta ação não pode ser desfeita.</p>
+    <p className="dialog-subtitle">Os eventos e os registros anteriores de participação serão preservados no histórico.</p>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <div className="dialog-actions"><button className="button danger" disabled={busy}><Trash2 size={16} />{busy ? "Excluindo…" : "Confirmar exclusão"}</button></div>
+  </form>;
+}
+
+function VisibilityForm({ name, initial, save }: { name: string; initial: boolean; save: (value: boolean) => Promise<void> }) {
+  const [onlySelected, setOnlySelected] = useState(initial);
+  const { busy, error, submit } = useSubmit();
+  return <form method="post" onSubmit={event => void submit(event, () => save(onlySelected))}>
+    <h2 id="dialog-title">Visibilidade de {name}</h2>
+    <label className="audience-toggle"><input type="checkbox" checked={onlySelected} onChange={e => setOnlySelected(e.currentTarget.checked)} /> Mostrar somente eventos em que eu selecionar esta pessoa</label>
+    <p className="dialog-subtitle">Marcado: a pessoa fica fora das publicações para a equipe padrão. Para mostrar um evento, escolha o nome dela ao definir quem pode ver.</p>
+    <p className="dialog-subtitle">Desmarcado: a pessoa vê as publicações da equipe padrão e os eventos em que for selecionada.</p>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <div className="dialog-actions"><button className="button primary" disabled={busy}>{busy ? "Salvando…" : "Salvar visibilidade"}</button></div>
+  </form>;
 }
 
 function ResetForm({ name, reset }: { name: string; reset: () => Promise<void> }) {
