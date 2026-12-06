@@ -7,11 +7,12 @@ import {
 import { apiRequest, Dialog, LogoutButton, PasswordChangeFields, readNewPassword, RequestError, TeamMark, useSubmit } from "./agenda-ui";
 import { ClosedTeam } from "./closed-team";
 import { DashboardShell } from "./dashboard-shell";
+import { useToday } from "./use-today";
 import { useEffect, useRef, useState } from "react";
 import {
   type AdminAgenda, type AdminEvent, type AdminReply, type AgendaEvent, type EventDetails,
   type PhotographerAgenda, type PhotographerEvent, type Reply, type Sport,
-  describeDate, monthLabel, PERIODS, shiftMonth, SPORTS, suggestedPeriod, today,
+  describeDate, inAdminView, isPastEvent, monthLabel, PERIODS, shiftMonth, SPORTS, suggestedPeriod, today,
 } from "./agenda-model";
 
 type Mode = "admin" | "photographer";
@@ -37,7 +38,7 @@ const selectionMessages = {
   declined: "Você não está confirmado para participar deste evento.",
 };
 const selectionLabels = { pending: "Aguardando aprovação", confirmed: "Confirmado", declined: "Não confirmado" };
-const eventsPerPage = 3;
+export const eventsPerPage = 9;
 
 function SportTag({ sport }: { sport: Sport }) {
   const Icon = sportIcons[sport];
@@ -145,10 +146,12 @@ function EventCard({ event, showYear, onReplies, onRegistrations, onEdit, onRemo
   );
 }
 
-export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false }: {
-  mode: Mode; initialEventId?: string; initialPanel?: "event" | "invite"; closedOnly?: boolean;
+export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false, pastOnly = false }: {
+  mode: Mode; initialEventId?: string; initialPanel?: "event" | "invite"; closedOnly?: boolean; pastOnly?: boolean;
 }) {
   const admin = mode === "admin";
+  const currentDate = useToday();
+  const [adminView, setAdminView] = useState<"active" | "closed" | "past">(closedOnly ? "closed" : pastOnly ? "past" : "active");
   const [adminData, setAdminData] = useState<AdminAgenda | null>(null);
   const [photoEvents, setPhotoEvents] = useState<PhotographerEvent[] | null>(null);
   const [photoView, setPhotoView] = useState<PhotoView>("pending");
@@ -182,6 +185,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false 
             const card = data.events.find((event) => event.id === initialCard.current);
             initialCard.current = undefined;
             if (card) {
+              setAdminView(isPastEvent(card) ? "past" : card.closed ? "closed" : "active");
               setMonth(card.date.slice(0, 7));
               setPagePosition(card.id);
             }
@@ -236,9 +240,10 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false 
   }, [notice]);
 
   const history = !admin && photoView === "history";
-  const pendingEvents = photoEvents?.filter((event) => event.published && !event.reply);
-  const events = admin ? adminData?.events.filter((event) => !closedOnly || event.closed) : pendingEvents;
-  const historyEntries = photoEvents?.filter((event) => event.reply || !event.published).reverse() ?? [];
+  const currentPhotoEvents = photoEvents?.filter((event) => !isPastEvent(event, currentDate));
+  const pendingEvents = currentPhotoEvents?.filter((event) => event.published && !event.reply);
+  const events = admin ? adminData?.events.filter((event) => inAdminView(event, adminView, currentDate)) : pendingEvents;
+  const historyEntries = currentPhotoEvents?.filter((event) => event.reply || !event.published).reverse() ?? [];
   const entries = history
     ? historyEntries.filter(({ reply }) => {
       if (answerFilter === "all") return true;
@@ -256,14 +261,14 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false 
   const nextEvent = events?.find((event) => event.date.slice(0, 7) > month);
   const before = events?.findLast((event) => event.date.slice(0, 7) < month);
   const alternateMonth = (nextEvent ?? before)?.date.slice(0, 7);
-  const currentMonth = today().slice(0, 7);
+  const currentMonth = currentDate.slice(0, 7);
   const photoMonths = [...new Set([
     currentMonth, shiftMonth(currentMonth, 1), month, ...(pendingEvents ?? []).map((event) => event.date.slice(0, 7)),
   ])].sort();
   const selected = panel?.kind === "replies" || panel?.kind === "registrations" ? adminData?.events.find((event) => event.id === panel.eventId) : undefined;
   const invite = adminData?.invite.split("#", 1)[0] ?? "";
   const reconfirmationsElsewhere = pendingEvents?.filter((event) => event.needsReconfirmation && !event.date.startsWith(month)) ?? [];
-  const replyEvent = panel?.kind === "reply" ? photoEvents?.find((event) => event.id === panel.event.id) : undefined;
+  const replyEvent = panel?.kind === "reply" ? currentPhotoEvents?.find((event) => event.id === panel.event.id) : undefined;
   const canStart = Boolean(events);
   const showSignIn = admin && loadError?.status === 401;
   const showTeamAccess = !admin && loadError?.status === 401;
@@ -312,6 +317,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false 
       };
     });
     setMonth(event.date.slice(0, 7));
+    setAdminView(isPastEvent(event, currentDate) ? "past" : event.closed ? "closed" : "active");
     setPagePosition(event.id);
     if (dateChanged && event.published !== false) finish("Data alterada. A equipe precisa responder novamente.");
     else finish(existing ? "Evento atualizado." : "Rascunho salvo.");
@@ -384,10 +390,10 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false 
 
   const content = (
       <main className="main">
-        <section className="hero" aria-labelledby="page-title">
+        <section className={`hero${admin ? " hero-dashboard" : ""}`} aria-labelledby="page-title">
           <div className="hero-content">
             <span className="hero-label"><CalendarDays size={16} />{admin ? "GESTÃO DE EVENTOS" : "AGENDA DA EQUIPE"}</span>
-            <h1 id="page-title">{closedOnly ? "Eventos encerrados" : admin ? "Painel de eventos" : "Agenda Alpha Set"}</h1>
+            <h1 id="page-title">{admin && adminView === "closed" ? "Eventos encerrados" : admin && adminView === "past" ? "Eventos antigos" : admin ? "Painel de eventos" : "Agenda Alpha Set"}</h1>
             <p>{admin ? "Cadastre eventos e acompanhe a disponibilidade da equipe." : "Veja os próximos eventos e informe sua disponibilidade."}</p>
           </div>
         </section>
@@ -476,7 +482,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false 
             ) : (
               <div className="empty">
                 <div className="empty-icon"><CalendarDays size={26} /></div>
-                <h3>{history ? "Nenhuma resposta neste filtro" : closedOnly ? "Nenhum evento encerrado neste mês" : admin ? "Nenhum evento neste mês" : "Nenhum evento para responder neste mês"}</h3>
+                <h3>{history ? "Nenhuma resposta neste filtro" : admin && adminView === "closed" ? "Nenhum evento encerrado neste mês" : admin && adminView === "past" ? "Nenhum evento antigo neste mês" : admin ? "Nenhum evento neste mês" : "Nenhum evento para responder neste mês"}</h3>
                 {admin && alternateMonth && <button className="button outline" onClick={() => showMonth(alternateMonth)}>
                   {monthLabel(alternateMonth)} <ArrowRight size={17} />
                 </button>}
@@ -515,8 +521,8 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false 
 
   return (
     <div className="site">
-      {admin ? <DashboardShell area={closedOnly ? "closed" : "team"}
-        createCard={!closedOnly && canStart ? () => setPanel({ kind: "event" }) : undefined}
+      {admin ? <DashboardShell area={adminView === "closed" ? "closed" : adminView === "past" ? "past" : "team"}
+        createCard={adminView === "active" && canStart ? () => setPanel({ kind: "event" }) : undefined}
         showAgendaLink={canStart ? () => setPanel({ kind: "invite" }) : undefined}>{content}</DashboardShell> : <>
         <header className="topbar"><div className="topbar-inner">
           <TeamMark />

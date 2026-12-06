@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { getDb } from "./db/index.js";
 import { calendarEvents, calendarOptions, events, responses, manualPhotographerAssignments, photographers } from "./db/schema.js";
 import { adminCookie, validAdminSession } from "./server/admin-session.js";
@@ -9,6 +9,9 @@ import { type EventDetails, isDistanceList, PERIODS, SPORTS, timePattern, uuidPa
 import { readCookie } from "./server/cookies.js";
 import { signedInPhotographer } from "./server/photographer-session.js";
 import { ensureInvite } from "./server/team-invite.js";
+import { todayInBelem } from "./event-dates.js";
+
+const effectiveEndDate = sql<string>`greatest(${events.date}, coalesce(${calendarEvents.endDate}, ${events.date}))::text`;
 
 const responseFields = { name: responses.name, available: responses.available, selection: responses.selection, assignedByAdmin: responses.assignedByAdmin };
 const adminResponseFields = { id: responses.id, ...responseFields };
@@ -62,7 +65,8 @@ export async function GET(request: Request) {
     }
     const db = getDb();
     const [rows, manual] = await Promise.all([
-      db.select({ event: events, reply: adminResponseFields, accountId: photographers.id }).from(events)
+      db.select({ event: events, endDate: effectiveEndDate, reply: adminResponseFields, accountId: photographers.id }).from(events)
+        .leftJoin(calendarEvents, eq(events.calendarEventId, calendarEvents.id))
         .leftJoin(responses, and(eq(responses.eventId, events.id), eq(responses.dateRevision, events.dateRevision)))
         .leftJoin(photographers, eq(responses.participantId, photographers.id))
         .orderBy(asc(events.date), asc(events.time), asc(events.id), asc(responses.name)),
@@ -70,9 +74,9 @@ export async function GET(request: Request) {
         .from(manualPhotographerAssignments).innerJoin(events, and(eq(events.id, manualPhotographerAssignments.eventId),
           eq(events.dateRevision, manualPhotographerAssignments.dateRevision))).orderBy(asc(manualPhotographerAssignments.name)),
     ]);
-    const grouped = new Map<string, typeof events.$inferSelect & { replies: (AdminReply & { accountId: string | null })[]; manual: { id: string; name: string }[] }>();
-    for (const { event, reply, accountId } of rows) {
-      const entry = grouped.get(event.id) ?? { ...event, replies: [], manual: [] };
+    const grouped = new Map<string, typeof events.$inferSelect & { endDate: string; replies: (AdminReply & { accountId: string | null })[]; manual: { id: string; name: string }[] }>();
+    for (const { event, endDate, reply, accountId } of rows) {
+      const entry = grouped.get(event.id) ?? { ...event, endDate, replies: [], manual: [] };
       if (reply) entry.replies.push({ ...reply, accountId });
       grouped.set(event.id, entry);
     }
@@ -89,11 +93,12 @@ export async function GET(request: Request) {
   const rows = await getDb().select({
     event: { id: events.id, name: events.name, date: events.date, time: events.time, meetingTime: events.meetingTime,
       period: events.period, sport: events.sport, location: events.location, published: events.published, dateRevision: events.dateRevision,
-      distancesKm: events.distancesKm },
+      distancesKm: events.distancesKm, endDate: effectiveEndDate },
     reply: { ...responseFields, dateRevision: responses.dateRevision },
   }).from(events)
+    .leftJoin(calendarEvents, eq(events.calendarEventId, calendarEvents.id))
     .leftJoin(responses, and(eq(responses.eventId, events.id), eq(responses.participantId, account.id)))
-    .where(or(eq(events.published, true), isNotNull(responses.participantId)))
+    .where(and(gte(effectiveEndDate, todayInBelem()), or(eq(events.published, true), isNotNull(responses.participantId))))
     .orderBy(asc(events.date), asc(events.time));
   return json({ events: rows.map(({ event, reply }) => ({
     ...event,
@@ -128,7 +133,9 @@ export async function POST(request: Request) {
     if (!isPositiveInteger(dateRevision)) return error("Atualize a agenda antes de responder.", 400);
     return getDb().transaction(async (tx) => {
       const [event] = await tx.select({ dateRevision: events.dateRevision })
-        .from(events).where(and(eq(events.id, eventId), eq(events.published, true))).for("no key update");
+        .from(events).leftJoin(calendarEvents, eq(events.calendarEventId, calendarEvents.id))
+        .where(and(eq(events.id, eventId), eq(events.published, true), gte(effectiveEndDate, todayInBelem())))
+        .for("no key update", { of: events });
       if (!event) return error("Este evento não está disponível na agenda.", 404);
       if (event.dateRevision !== dateRevision) {
         return error("A data do evento mudou. Confira a nova data antes de responder.", 409);

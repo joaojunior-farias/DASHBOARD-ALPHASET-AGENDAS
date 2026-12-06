@@ -1,13 +1,13 @@
 "use client";
 
-import { Archive, CalendarDays, Link2, Menu, Plus, Settings, Users } from "lucide-react";
+import { Archive, CalendarDays, History, Link2, Menu, Plus, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest, Dialog, LogoutButton, TeamMark, useSubmit } from "./agenda-ui";
 
 type WorkStatus = { id: string; name: string; color: string | null };
 type Profile = { name: string; avatar: string | null; role: "master" | "operator"; statuses: WorkStatus[] };
-type Area = "team" | "closed" | "calendar" | "settings" | "users" | "clients";
+type Area = "team" | "closed" | "past" | "calendar" | "settings" | "users" | "clients";
 
 export function DashboardShell({ area, statusId, statuses, createCard, showAgendaLink, children }: {
   area: Area; statusId?: string; statuses?: WorkStatus[]; createCard?: () => void; showAgendaLink?: () => void; children: React.ReactNode;
@@ -49,6 +49,7 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
           {createCard ? <button onClick={() => { setMenuOpen(false); createCard(); }}><Plus size={17} /> Novo card</button>
             : <Link href="/?novo=1"><Plus size={17} /> Novo card</Link>}
           <Link href="/?encerrados=1" aria-current={area === "closed" ? "page" : undefined}><Archive size={17} /> Eventos encerrados</Link>
+          <Link href="/?antigos=1" aria-current={area === "past" ? "page" : undefined}><History size={17} /> Eventos antigos</Link>
           {showAgendaLink ? <button onClick={() => { setMenuOpen(false); showAgendaLink(); }}><Link2 size={17} /> Link da agenda</button>
             : <Link href="/?link=1"><Link2 size={17} /> Link da agenda</Link>}
 

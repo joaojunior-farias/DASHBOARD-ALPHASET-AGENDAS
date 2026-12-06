@@ -54,14 +54,15 @@ svg { flex-shrink: 0; vertical-align: middle; }
 }
 .hero::before {
   z-index: -2;
-  inset: 0 0 0 42%;
-  background: url('/capa-corrida.jpg') 50% 18% / cover no-repeat;
+  inset: 0;
+  background: linear-gradient(110deg, #171615 15%, #3d2114 56%, #ff751f 100%);
 }
 .hero::after {
   z-index: -1;
   inset: 0;
-  background: linear-gradient(90deg, #171615 33%, #171615f2 43%, #17161565 60%, #17161500 79%);
+  background: linear-gradient(90deg, #17161580, transparent 85%);
 }
+.hero-dashboard::before { background: linear-gradient(110deg, #ff751f 0%, #713315 40%, #171615 85%); }
 .hero-content { padding: 36px 40px 40px; max-width: 680px; }
 .hero-label { display: inline-flex; gap: 8px; align-items: center; font-size: 11px; font-weight: 800; letter-spacing: .16em; color: #ff9b60; }
 .hero h1 { margin: 9px 0 8px; font: 700 clamp(50px, 7.3vw, 84px)/.96 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: -.025em; }
@@ -162,8 +163,6 @@ svg { flex-shrink: 0; vertical-align: middle; }
   .button { min-height: 44px; }
   .button.icon { width: 44px; }
   .hero { min-height: 290px; }
-  .hero::before { inset: 0 0 0 36%; background-position: 44% 17%; }
-  .hero::after { background: linear-gradient(90deg, #171615 22%, #171615d4 39%, #17161516 80%); }
   .hero-content { padding: 23px 20px 25px; }
   .hero p { padding-right: 17px; }
   .main { padding-top: 16px; }
@@ -178,8 +177,6 @@ svg { flex-shrink: 0; vertical-align: middle; }
   .topbar-inner { flex-wrap: wrap; gap: 8px; padding-block: 6px; }
   .topbar .brand img { width: clamp(100px, 31vw, 114px); }
   .hero { min-height: clamp(214px, 60vw, 275px); border-radius: 13px; }
-  .hero::before { inset: 0; background-position: 50% 15%; }
-  .hero::after { background: linear-gradient(0deg, #171615 0%, #171615ec 26%, #17161554 55%, #17161500 79%); }
   .hero-content { padding: 20px 16px; }
   .hero h1 { font-size: clamp(39px, 11.5vw, 55px); }
   .hero p { margin-top: 9px; padding-right: 0; }

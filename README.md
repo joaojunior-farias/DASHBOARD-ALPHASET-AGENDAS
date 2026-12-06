@@ -22,6 +22,12 @@ Em **Usuários**, a conta master pode resetar senhas de operadores e fotógrafos
 
 O **Calendário** do dashboard é a agenda interna de trabalho. A aba **Configurações** permite cadastrar categorias, modalidades, status com cores e tipos de trabalho. Em eventos esportivos, **Salvar e criar card** abre um rascunho na agenda da equipe com os dados do calendário preenchidos. A criação do card mantém o mês aberto do calendário. O card aparece para os fotógrafos após a publicação na agenda da equipe. As modalidades têm busca por digitação, com até três sugestões da categoria selecionada.
 
+A agenda e o painel mostram até nove cards por página e usam cabeçalhos em degradê, sem fotografia. Na virada do dia em **America/Belem**, eventos passados deixam de aparecer no portal da equipe, tanto em **Para responder** quanto em **Minhas respostas**, independentemente da aprovação. Eventos vinculados a um período do calendário permanecem até o último dia. Os registros e respostas são preservados no banco; o servidor também rejeita respostas para eventos passados.
+
+No dashboard, **Cards da equipe** mostra apenas cards que ainda não passaram e não foram encerrados. **Eventos encerrados** reúne os cards encerrados manualmente, e **Eventos antigos** reúne os eventos passados, inclusive os encerrados. No calendário, eventos passados continuam visíveis em cinza, mantendo o status original para consulta. A indicação de passado é atualizada automaticamente, inclusive quando a página permanece aberta na virada do dia.
+
+Ao abrir um evento do calendário, **Excluir evento** pede confirmação. A exclusão remove aquela ocorrência e, se houver, o card vinculado, suas respostas e sua escala, em uma única transação. As outras ocorrências semanais e o cadastro do cliente são preservados. Essas mudanças não exigem migração do banco.
+
 Rascunhos aparecem no dashboard. Ao publicar, o evento entra na lista de quem ainda precisa responder. Despublicar encerra as inscrições e mantém o evento no histórico de quem já respondeu. As respostas podem ser alteradas enquanto o evento estiver publicado.
 
 ## Configurar no Railway
@@ -60,6 +66,8 @@ No serviço **frontend**, vá em **Settings → Public Networking → Custom Dom
 Para testar sem mudar o deploy que usa a raiz antiga, faça o primeiro deploy da separação em uma branch e um ambiente de teste. Nesse ambiente, use os endereços de teste da equipe nas variáveis dos dois serviços e um PostgreSQL separado. Quando for trocar o serviço de produção, a mudança do **Root Directory** deve acompanhar a versão do repositório com as duas pastas.
 
 ## Rodar no Cursor
+
+Para validar as regras de data e histórico, execute `npm test` em `frontend/`. Em `backend/`, `npm test` compila o servidor e testa o ciclo dos eventos com um PostgreSQL temporário isolado; é necessário permitir a abertura de uma porta local. Os testes não usam o banco configurado no `.env`.
 
 Abra a raiz que contém `frontend/` e `backend/`. Use Node.js 22.13 ou posterior. Os arquivos locais `frontend/.env` e `backend/.env` são ignorados pelo Git. Para entrar localmente, use `AlphaSetStudio` e a senha de teste `ADMIN_PASSWORD` do backend. Os arquivos `.env.example` servem de referência para preencher as variáveis no Railway.
 

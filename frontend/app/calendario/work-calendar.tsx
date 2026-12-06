@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { calendarDays, datesInGrid, eventTimeLabel, weeklyLabel, type CalendarEvent } from "./calendar-model";
@@ -9,7 +9,8 @@ import { ClientPicker } from "./client-picker";
 import { DashboardShell } from "../dashboard-shell";
 import { DistanceFields, EventForm, readDistances } from "../agenda";
 import { apiRequest, Dialog, RequestError, useSubmit } from "../agenda-ui";
-import { describeDate, monthLabel, shiftMonth, suggestedPeriod, today, type EventDetails, type Sport } from "../agenda-model";
+import { describeDate, isPastEvent, monthLabel, shiftMonth, suggestedPeriod, type EventDetails, type Sport } from "../agenda-model";
+import { useToday } from "../use-today";
 
 const colorLabels = { gray: "Cinza", blue: "Azul", orange: "Laranja", green: "Verde", purple: "Roxo", red: "Vermelho" } as const;
 type StatusColor = keyof typeof colorLabels;
@@ -25,11 +26,11 @@ type CalendarOption = {
   parentId: string | null; color: StatusColor | null; cardSport: Sport | null;
 };
 type Editor = { kind: "editor"; id: string; date: string; event?: CalendarEvent };
-type Panel = Editor | { kind: "day"; date: string } | { kind: "card"; event: CalendarEvent };
+type Panel = Editor | { kind: "day"; date: string } | { kind: "card"; event: CalendarEvent } | { kind: "remove"; event: CalendarEvent };
 type CalendarData = { options: CalendarOption[]; events: CalendarEvent[] };
 
 export function WorkCalendar({ settings, statusId }: { settings: boolean; statusId?: string }) {
-  const currentDate = today();
+  const currentDate = useToday();
   const [month, setMonth] = useState(() => currentDate.slice(0, 7));
   const [loaded, setLoaded] = useState<(CalendarData & { month: string }) | null>(null);
   const [reload, setReload] = useState(0);
@@ -65,6 +66,15 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
     ? loaded.events.filter((event) => !statusId || event.statusId === statusId)
     : [];
   const byDate = calendarDays(month, monthEvents);
+
+  function eventColor(event: CalendarEvent) {
+    return isPastEvent(event, currentDate) ? "gray" : byId.get(event.statusId)?.color ?? "gray";
+  }
+
+  function eventStatus(event: CalendarEvent) {
+    const status = byId.get(event.statusId)?.name ?? "";
+    return isPastEvent(event, currentDate) ? `Passado · ${status}` : status;
+  }
 
   function selectMonth(value: string) {
     setError("");
@@ -110,6 +120,17 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
     });
     setNotice("Opção cadastrada.");
     return option;
+  }
+
+  async function removeEvent(event: CalendarEvent) {
+    await apiRequest({ action: "remove", id: event.id, version: event.version }, "/api/calendario").catch((cause: unknown) => {
+      if (cause instanceof RequestError && [404, 409].includes(cause.status)) setReload((value) => value + 1);
+      throw cause;
+    });
+    setLoaded((current) => current && { ...current, events: current.events.filter((item) => item.id !== event.id) });
+    setPanel(null);
+    setReload((value) => value + 1);
+    setNotice("Evento excluído do calendário.");
   }
 
   async function saveCard(event: CalendarEvent, values: EventDetails) {
@@ -158,13 +179,13 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
                       disabled={!withinMonth || loaded?.month !== month} onClick={() => items.length ? setPanel({ kind: "day", date }) : newEvent(date)}>
                       <span>{Number(date.slice(-2))}</span>
                       {items.length > 0 && <span className="calendar-markers" aria-hidden="true">
-                        {items.slice(0, 3).map((event) => <span key={event.id} data-color={byId.get(event.statusId)?.color ?? "gray"} />)}
+                        {items.slice(0, 3).map((event) => <span key={event.id} data-color={eventColor(event)} />)}
                       </span>}
                     </button>
                     {items.length > 0 && <div className="calendar-slots">
-                      {items.slice(0, 3).map((event) => <button className="calendar-slot" data-color={byId.get(event.statusId)?.color ?? "gray"}
-                        data-continuation={date > event.date || undefined} key={event.id} title={`${eventTimeLabel(event, date)} · ${event.name} · ${byId.get(event.statusId)?.name ?? ""}`}
-                        aria-label={`${eventTimeLabel(event, date)}, ${event.name}, ${byId.get(event.statusId)?.name ?? ""}`} onClick={() => openEvent(event)}>
+                      {items.slice(0, 3).map((event) => <button className="calendar-slot" data-color={eventColor(event)}
+                        data-continuation={date > event.date || undefined} key={event.id} title={`${eventTimeLabel(event, date)} · ${event.name} · ${eventStatus(event)}`}
+                        aria-label={`${eventTimeLabel(event, date)}, ${event.name}, ${eventStatus(event)}`} onClick={() => openEvent(event)}>
                         <span className="calendar-slot-time">{eventTimeLabel(event, date)}</span> <span>{event.name}</span>
                       </button>)}
                       {items.length > 3 && <button className="calendar-more" onClick={() => setPanel({ kind: "day", date })}>+ {items.length - 3} eventos</button>}
@@ -177,6 +198,7 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
               <summary>Legenda de status</summary>
               <div className="calendar-legend">
                 {options.filter((option) => option.kind === "status").map((option) => <span key={option.id} className="calendar-tag" data-color={option.color}>{option.name}</span>)}
+                <span className="calendar-tag" data-color="gray">Eventos passados</span>
               </div>
             </details>}
           </section>
@@ -189,13 +211,17 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
             <>
               <h2 id="dialog-title">Eventos de {describeDate(panel.date).dayMonth}</h2>
               <div className="calendar-day-list">
-                {(byDate.get(panel.date) ?? []).map((event) => <button className="calendar-slot" key={event.id} data-color={byId.get(event.statusId)?.color}
-                  onClick={() => openEvent(event)}><span className="calendar-slot-time">{eventTimeLabel(event, panel.date)}</span><span>{event.name}</span><small>{byId.get(event.statusId)?.name}</small></button>)}
+                {(byDate.get(panel.date) ?? []).map((event) => <button className="calendar-slot" key={event.id} data-color={eventColor(event)}
+                  onClick={() => openEvent(event)}><span className="calendar-slot-time">{eventTimeLabel(event, panel.date)}</span><span>{event.name}</span><small>{eventStatus(event)}</small></button>)}
               </div>
               <div className="dialog-actions"><button className="button primary" onClick={() => newEvent(panel.date)}><Plus size={17} /> Novo evento</button></div>
             </>
           )}
-          {panel.kind === "editor" && <CalendarEditor key={panel.id} editor={panel} options={options} statusId={activeStatus?.id} save={(values, card) => saveEvent(panel, values, card)} />}
+          {panel.kind === "editor" && <CalendarEditor key={panel.id} editor={panel} options={options} statusId={activeStatus?.id}
+            past={Boolean(panel.event && isPastEvent(panel.event, currentDate))}
+            remove={() => panel.event && setPanel({ kind: "remove", event: panel.event })}
+            save={(values, card) => saveEvent(panel, values, card)} />}
+          {panel.kind === "remove" && <ConfirmCalendarRemove event={panel.event} remove={() => removeEvent(panel.event)} cancel={() => openEvent(panel.event)} />}
           {panel.kind === "card" && <EventForm month={month} save={(values) => saveCard(panel.event, values)} defaults={{
             name: panel.event.name, date: panel.event.date, time: panel.event.allDay ? undefined : panel.event.time,
             period: panel.event.allDay ? "Manhã" : suggestedPeriod(panel.event.time),
@@ -209,8 +235,9 @@ export function WorkCalendar({ settings, statusId }: { settings: boolean; status
   );
 }
 
-function CalendarEditor({ editor, options, statusId, save }: {
-  editor: Editor; statusId?: string; options: CalendarOption[]; save: (values: Record<string, unknown>, card: boolean) => Promise<void>;
+function CalendarEditor({ editor, options, statusId, past, remove, save }: {
+  editor: Editor; statusId?: string; options: CalendarOption[]; past: boolean; remove: () => void;
+  save: (values: Record<string, unknown>, card: boolean) => Promise<void>;
 }) {
   const existing = editor.event;
   const [date, setDate] = useState(editor.date);
@@ -241,6 +268,7 @@ function CalendarEditor({ editor, options, statusId, save }: {
       }, intent === "card"));
     }}>
       <h2 id="dialog-title">{existing ? "Editar evento do calendário" : "Novo evento no calendário"}</h2>
+      {past && <p className="dialog-subtitle">Evento passado. No calendário, ele aparece em cinza.</p>}
       <div className="form-fields">
         {existing && <p className="dialog-subtitle">{describeDate(existing.date).dayMonth} de {existing.date.slice(0, 4)}{existing.endDate && existing.endDate !== existing.date && ` até ${describeDate(existing.endDate).dayMonth} de ${existing.endDate.slice(0, 4)}`}</p>}
         <label>Nome do evento<input autoFocus name="name" required minLength={2} maxLength={100} defaultValue={existing?.name} /></label>
@@ -285,12 +313,28 @@ function CalendarEditor({ editor, options, statusId, save }: {
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="dialog-actions">
+        {existing && <button className="button danger-light" type="button" disabled={busy || clientBusy} onClick={remove}><Trash2 size={17} /> Excluir evento</button>}
         {existing?.cardId && <Link className="button outline" href={`/?evento=${existing.cardId}`}>Abrir card <ArrowRight size={17} /></Link>}
         <button className="button primary" type="submit" disabled={busy || clientBusy}>{busy ? "Salvando…" : "Salvar evento"} <Check size={17} /></button>
         {sports && !existing?.cardId && <button className="button outline" type="submit" value="card" disabled={busy || clientBusy}>Salvar e criar card</button>}
       </div>
     </form>
   );
+}
+
+function ConfirmCalendarRemove({ event, remove, cancel }: { event: CalendarEvent; remove: () => Promise<void>; cancel: () => void }) {
+  const { busy, error, submit } = useSubmit();
+  return <form method="post" onSubmit={(submission) => void submit(submission, remove)}>
+    <h2 id="dialog-title">Excluir evento?</h2>
+    <p className="dialog-subtitle">{event.name} será excluído do calendário. Esta ação não pode ser desfeita.</p>
+    <p className="dialog-subtitle">Se houver um card vinculado na agenda da equipe, ele, suas respostas e sua escala também serão excluídos.</p>
+    {event.seriesId && <p className="dialog-subtitle">Somente esta ocorrência será excluída. As outras datas da repetição serão mantidas.</p>}
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <div className="dialog-actions">
+      <button type="button" className="button outline" disabled={busy} onClick={cancel}>Voltar</button>
+      <button type="submit" className="button danger" disabled={busy}><Trash2 size={17} /> {busy ? "Excluindo…" : "Excluir evento"}</button>
+    </div>
+  </form>;
 }
 
 function CatalogGroup({ group, options, save }: {

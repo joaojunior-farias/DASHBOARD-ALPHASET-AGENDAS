@@ -13,7 +13,7 @@ export type EventDetails = {
   sport: Sport;
   location: string;
 };
-export type AgendaEvent = Omit<EventDetails, "location"> & { id: string; location: string | null; dateRevision: number; published: boolean };
+export type AgendaEvent = Omit<EventDetails, "location"> & { id: string; location: string | null; dateRevision: number; published: boolean; endDate?: string };
 export type Reply = { name: string; available: boolean; assignedByAdmin?: boolean; selection: "confirmed" | "declined" | null };
 export type AdminReply = Reply & { id: string; accountId: string | null };
 export type PhotographerEvent = AgendaEvent & { reply: Reply | null; needsReconfirmation: boolean };
@@ -39,8 +39,18 @@ function utcDate(date: string) {
   return new Date(date + "T12:00:00Z");
 }
 
-export function today() {
-  return cityDate.format(new Date());
+export function today(now = new Date()) {
+  return cityDate.format(now);
+}
+
+export function isPastEvent(event: { date: string; endDate?: string }, currentDate = today()) {
+  return event.date < currentDate && (!event.endDate || event.endDate < currentDate);
+}
+
+export function inAdminView(event: AdminEvent, view: "active" | "closed" | "past", currentDate: string) {
+  if (view === "closed") return event.closed;
+  if (view === "past") return isPastEvent(event, currentDate);
+  return !event.closed && !isPastEvent(event, currentDate);
 }
 
 export function monthLabel(month: string, withYear = true) {

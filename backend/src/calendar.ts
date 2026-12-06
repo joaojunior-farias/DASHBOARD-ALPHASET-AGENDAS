@@ -56,8 +56,25 @@ export async function POST(request: Request) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return error("Dados inválidos.", 400);
   const input = value as Record<string, unknown>;
   if (input.action === "option") return addOption(input);
+  if (input.action === "remove") return removeEvent(input);
   if (input.action === "create" || input.action === "update") return saveEvent(input, input.action === "create");
   return error("Solicitação inválida.", 400);
+}
+
+async function removeEvent(input: Record<string, unknown>) {
+  if (!isUuid(input.id) || typeof input.version !== "number" || !Number.isInteger(input.version)
+    || input.version < 1 || input.version > 2_147_483_647) return error("Evento inválido.", 400);
+  const { id, version } = input;
+  return getDb().transaction(async (tx) => {
+    const [event] = await tx.select({ version: calendarEvents.version }).from(calendarEvents)
+      .where(eq(calendarEvents.id, id)).for("update");
+    if (!event) return error("Este evento já foi excluído.", 404);
+    if (event.version !== version) return error("O evento foi alterado. Reabra antes de excluir.", 409);
+    // Delete the linked team card first; its responses and assignments cascade.
+    await tx.delete(events).where(eq(events.calendarEventId, id));
+    await tx.delete(calendarEvents).where(eq(calendarEvents.id, id));
+    return json({ ok: true });
+  });
 }
 
 async function addOption(input: Record<string, unknown>) {
