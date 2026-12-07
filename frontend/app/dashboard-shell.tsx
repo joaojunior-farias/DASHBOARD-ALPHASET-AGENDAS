@@ -1,13 +1,13 @@
 "use client";
 
-import { Archive, CalendarDays, History, Link2, Menu, Plus, Settings, Users } from "lucide-react";
+import { Shield, Globe, Archive, CalendarDays, History, Link2, Menu, Plus, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest, Dialog, LogoutButton, TeamMark, useSubmit } from "./agenda-ui";
 
 type WorkStatus = { id: string; name: string; code?: string | null; color: string | null };
-type Profile = { name: string; avatar: string | null; role: "master" | "operator"; statuses: WorkStatus[] };
-type Area = "team" | "closed" | "completed" | "calendar" | "settings" | "users" | "clients";
+type Profile = { name: string; avatar: string | null; role: "master" | "operator"; permissions: string[]; statuses: WorkStatus[] };
+type Area = "security" | "site" | "team" | "closed" | "completed" | "calendar" | "settings" | "users" | "clients";
 
 export function DashboardShell({ area, statusId, statuses, createCard, showAgendaLink, children }: {
   area: Area; statusId?: string; statuses?: WorkStatus[]; createCard?: () => void; showAgendaLink?: () => void; children: React.ReactNode;
@@ -27,6 +27,7 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
     setEditing(false);
   }
 
+  const allowed = (module: string) => profile?.permissions.includes(module);
   const statusLinks = statuses ?? profile?.statuses ?? [];
   return (
     <div className="dashboard-shell">
@@ -44,7 +45,7 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
             onClick={() => setMenuOpen(!menuOpen)}><Menu size={18} /> Menu</button>
         </div>
         <nav className={menuOpen ? "dashboard-nav open" : "dashboard-nav"} id="dashboard-navigation" aria-label="Menu do dashboard">
-          <h2>Gestão da equipe</h2>
+          {allowed("agenda") && <><h2>Gestão da equipe</h2>
           <Link href="/" aria-current={area === "team" ? "page" : undefined}><Users size={17} /> Cards da equipe</Link>
           {createCard ? <button onClick={() => { setMenuOpen(false); createCard(); }}><Plus size={17} /> Novo card</button>
             : <Link href="/?novo=1"><Plus size={17} /> Novo card</Link>}
@@ -53,7 +54,11 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
           {showAgendaLink ? <button onClick={() => { setMenuOpen(false); showAgendaLink(); }}><Link2 size={17} /> Link da agenda</button>
             : <Link href="/?link=1"><Link2 size={17} /> Link da agenda</Link>}
 
-          <h2>Gestão de trabalho</h2>
+          </>}
+          {allowed("site") && <><h2>Site e portfólio</h2>
+          <Link href="/site" aria-current={area === "site" ? "page" : undefined}><Globe size={17} /> Site da Alpha Set</Link>
+          </>}
+          {allowed("agenda") && <><h2>Gestão de trabalho</h2>
           <Link href="/calendario" aria-current={area === "calendar" && !statusId ? "page" : undefined}><CalendarDays size={17} /> Calendário</Link>
           <details open={Boolean(statusId)}>
             <summary>Eventos por status</summary>
@@ -61,8 +66,10 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
               <span className="dashboard-status-dot" data-color={status.color} />{status.name}
             </Link>)}
           </details>
-          <Link href="/clientes" aria-current={area === "clients" ? "page" : undefined}><Users size={17} /> Clientes</Link>
-          <Link href="/calendario?configuracoes=1" aria-current={area === "settings" ? "page" : undefined}><Settings size={17} /> Configurações</Link>
+          </>}
+          {allowed("clients") && <Link href="/clientes" aria-current={area === "clients" ? "page" : undefined}><Users size={17} /> Clientes</Link>}
+          {allowed("agenda") && <Link href="/calendario?configuracoes=1" aria-current={area === "settings" ? "page" : undefined}><Settings size={17} /> Configurações</Link>}
+          {profile?.role === "master" && <Link href="/seguranca" aria-current={area === "security" ? "page" : undefined}><Shield size={17} /> Segurança</Link>}
           {profile?.role === "master" && <Link href="/usuarios" aria-current={area === "users" ? "page" : undefined}><Users size={17} /> Usuários</Link>}
         </nav>
       </aside>

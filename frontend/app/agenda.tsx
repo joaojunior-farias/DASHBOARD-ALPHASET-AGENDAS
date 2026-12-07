@@ -511,6 +511,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
         ) : showTeamAccess ? (
           <section className="login-card team-access" aria-labelledby="team-access-title">
             <h2 id="team-access-title">{creatingAccount ? "Criar conta" : "Entrar na agenda"}</h2>
+            {creatingAccount && <p className="dialog-subtitle">Para criar sua conta, abra o convite individual enviado pela Alpha Set. O convite é válido por 48 horas e vinculado ao seu e-mail.</p>}
             {inviteError && <p className="form-error" role="alert">{inviteError}</p>}
             <TeamAccessForm key={creatingAccount ? "register" : "login"}
               creating={creatingAccount} signedIn={() => {

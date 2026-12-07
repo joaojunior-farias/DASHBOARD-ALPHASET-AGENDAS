@@ -1,14 +1,14 @@
 # Agenda Alpha Set
 
-Um repositório GitHub com duas pastas executáveis de forma independente. O frontend recebe os dois domínios. A API e o banco ficam na rede privada do Railway.
+Um repositório GitHub com duas pastas executáveis de forma independente. Dois deploys do frontend separam o site público do dashboard e da agenda. A API e o banco ficam na rede privada do Railway.
 
 ```text
-dashboard.alpha7studio.com.br ─┐
+dashboard.alphasetstudio.com.br ─┐
                              ├─ frontend → backend → PostgreSQL
-agenda.alpha7studio.com.br ───┘
+agenda.alphasetstudio.com.br ───┘
 ```
 
-O dashboard pede usuário e senha antes de mostrar eventos e respostas. A conta master cria usuários do painel. Os fotógrafos podem criar conta com nome, e-mail e senha diretamente na página da agenda. Depois, entram com e-mail e senha. As respostas ficam na conta, inclusive as anteriores quando o cadastro é feito no navegador que ainda tem o convite original salvo.
+O dashboard pede usuário e senha antes de mostrar eventos e respostas. A conta master cria usuários do painel. Os fotógrafos criam conta com nome, e-mail e senha após receber um convite individual da conta master. Depois, entram com e-mail e senha. As respostas ficam na conta, inclusive as anteriores quando o cadastro é feito no navegador que ainda tem o convite original salvo.
 
 Em **Clientes**, cadastre o nome e, se desejar, e-mail e telefone. Ao criar ou editar um evento do calendário, digite o nome do cliente para buscar até três sugestões. Quando o cliente ainda não estiver cadastrado, clique em **Cadastrar** no próprio formulário. Na página **Clientes**, use **Editar** para completar ou corrigir nome, e-mail e telefone.
 
@@ -42,7 +42,7 @@ Rascunhos aparecem no dashboard. Ao publicar, o evento entra na lista de quem ai
 
 ## Configurar no Railway
 
-No mesmo projeto e ambiente do Railway, conecte **dois serviços ao mesmo repositório do GitHub**. O serviço da captura pode servir de frontend. Em **Settings → Root Directory**, defina a pasta que cada serviço executa. [Guia de monorepos do Railway](https://docs.railway.com/deployments/monorepo)
+No mesmo projeto e ambiente do Railway, conecte os serviços de código ao mesmo repositório do GitHub. A tabela abaixo configura o frontend interno e o backend; a seção **Publicação com dois frontends** acrescenta o frontend público. O serviço da captura pode servir de frontend. Em **Settings → Root Directory**, defina a pasta que cada serviço executa. [Guia de monorepos do Railway](https://docs.railway.com/deployments/monorepo)
 
 | Serviço | Root Directory | Build | Start | Pre-deploy |
 | --- | --- | --- | --- | --- |
@@ -55,8 +55,8 @@ Configure as variáveis na aba **Variables** de cada serviço. Os exemplos abaix
 
 | Variável | frontend | backend |
 | --- | --- | --- |
-| `DASHBOARD_URL` | `https://dashboard.alpha7studio.com.br` | `https://dashboard.alpha7studio.com.br` |
-| `AGENDA_URL` | `https://agenda.alpha7studio.com.br` | `https://agenda.alpha7studio.com.br` |
+| `DASHBOARD_URL` | `https://dashboard.alphasetstudio.com.br` | `https://dashboard.alphasetstudio.com.br` |
+| `AGENDA_URL` | `https://agenda.alphasetstudio.com.br` | `https://agenda.alphasetstudio.com.br` |
 | `BACKEND_URL` | `http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:${{backend.PORT}}` | — |
 | `PORT` | Porta injetada pelo Railway | `3001` |
 | `API_SERVICE_TOKEN` | `${{backend.API_SERVICE_TOKEN}}` | Novo token com 64 caracteres hexadecimais |
@@ -71,7 +71,7 @@ Para gerar o token de serviço ou o segredo de sessão, rode o comando abaixo se
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-No serviço **frontend**, vá em **Settings → Public Networking → Custom Domain**. Cadastre `dashboard.alpha7studio.com.br` e `agenda.alpha7studio.com.br`, depois adicione na Cloudflare os registros DNS que o Railway indicar para cada domínio. Use apenas o endereço privado do Railway para o backend. [Domínios no Railway](https://docs.railway.com/networking/domains/working-with-domains)
+No serviço **frontend**, vá em **Settings → Public Networking → Custom Domain**. Cadastre `dashboard.alphasetstudio.com.br` e `agenda.alphasetstudio.com.br`, depois adicione na Cloudflare os registros DNS que o Railway indicar para cada domínio. Use apenas o endereço privado do Railway para o backend. [Domínios no Railway](https://docs.railway.com/networking/domains/working-with-domains)
 
 Para testar sem mudar o deploy que usa a raiz antiga, faça o primeiro deploy da separação em uma branch e um ambiente de teste. Nesse ambiente, use os endereços de teste da equipe nas variáveis dos dois serviços e um PostgreSQL separado. Quando for trocar o serviço de produção, a mudança do **Root Directory** deve acompanhar a versão do repositório com as duas pastas.
 
@@ -107,3 +107,74 @@ npm run dev
 ```
 
 Abra o painel em http://localhost:3000 e a agenda dos fotógrafos em http://127.0.0.1:3000. O frontend acessa internamente a API em http://127.0.0.1:3001. Ao editar o backend, rode `npm run build` de novo para que o processo em modo de desenvolvimento recarregue o JavaScript. Se você usa outro PostgreSQL local, ajuste o `DATABASE_URL` no backend e inicie esse banco em vez de executar `npm run db:local`.
+
+
+## Site público da empresa
+
+O deploy público do frontend atende **alphasetstudio.com.br**, com as páginas **Início**, **/esporte** e **/studio**. O site tem identidade preta e laranja, menu lateral sem login público, apresentação, contatos e galerias com busca, filtros e até nove cards por página. A área do dashboard continua protegida nos domínios privados.
+
+No dashboard, abra **Site da Alpha Set**:
+
+- **Galerias e eventos → Nova galeria:** escolha Esporte ou Studio e Eventos, informe o título, data, cidade, categoria e o link HTTPS do evento. O card leva o visitante diretamente ao álbum na plataforma externa, em outra aba.
+- **Buscar título e capa pelo link:** tenta obter metadados públicos de links Banlek/Fotop, incluindo o domínio esportivo da Alpha Set. A plataforma pode não disponibilizar uma capa, retornar uma imagem geral ou bloquear a consulta; confira a prévia antes de publicar. Não existe sincronização automática das lojas.
+- **Enviar imagem:** permite JPG, PNG ou WebP de até 20 MB. O navegador otimiza a capa para até 1600 pixels, preservando toda a arte; o servidor aceita até 2 MB após a otimização. Essas capas ficam no PostgreSQL, portanto persistem nos deploys do Railway sem depender do disco temporário. As fotografias dos álbuns continuam nas plataformas de origem.
+- **Publicar no site:** libera a galeria para todos os visitantes. Desmarque para manter um rascunho. **Destacar** prioriza o card; depois vale a ordem numérica e, nos empates, a data mais recente. A mesma paginação de nove cards vale para a gestão.
+- **Apresentação e links:** altera os títulos e descrições das três páginas, Quem somos, WhatsApp, Instagram, portfólio e lojas. WhatsApp deve conter DDI e DDD, apenas dígitos. Os links precisam usar HTTPS.
+
+As galerias públicas são independentes da agenda e do calendário internos. Publicar um card para a equipe não publica dados no site. Concluir um trabalho interno não retira sua galeria de vendas; ela permanece até você despublicar ou excluir do site. A exclusão da vitrine não apaga o álbum externo nem o trabalho interno. Nenhum evento fictício é incluído pela migração.
+
+### Publicação com dois frontends
+
+O frontend agora tem dois papéis exclusivos, definidos por `FRONTEND_MODE`. `internal` atende somente os domínios do dashboard e da agenda. `public` atende somente `SITE_URL` e seu alias `www`. O valor padrão é `internal`, para preservar o deploy existente. Alterar o cabeçalho Host ou encaminhar x-forwarded-host não transforma um frontend público em interno.
+
+Use **quatro serviços no mesmo projeto e ambiente do Railway**:
+
+| Serviço | Root Directory | Build | Start | Pré-deploy |
+| --- | --- | --- | --- | --- |
+| DASHBOARD-ALPHASET-AGENDAS | `/frontend` | `npm run build` | `npm start` | — |
+| frontend-site | `/frontend` | `npm run build` | `npm start` | — |
+| backend | `/backend` | `npm run build` | `npm start` | `npm run db:migrate` |
+| Postgres | banco existente | — | — | — |
+
+Os serviços de código usam o mesmo repositório. O backend e o Postgres permanecem sem domínio público ou TCP Proxy. Os endpoints `/health` permitem a checagem de saúde sem expor dados ou credenciais.
+
+| Variável | Frontend interno | Frontend público | Backend |
+| --- | --- | --- | --- |
+| `FRONTEND_MODE` | `internal` | `public` | — |
+| `DASHBOARD_URL` | `https://dashboard.alphasetstudio.com.br` | — | mesmo valor |
+| `AGENDA_URL` | `https://agenda.alphasetstudio.com.br` | — | mesmo valor |
+| `SITE_URL` | — | `https://alphasetstudio.com.br` | mesmo valor |
+| `BACKEND_URL` | `http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:${{backend.PORT}}` | mesma referência | — |
+| `API_SERVICE_TOKEN` | `${{backend.API_SERVICE_TOKEN}}` | **ausente** | token atual de 64 caracteres hexadecimais |
+| `API_PUBLIC_TOKEN` | — | `${{backend.API_PUBLIC_TOKEN}}` | token diferente do interno, 64 caracteres hexadecimais |
+| `MFA_ENCRYPTION_KEY` | — | **ausente** | chave aleatória independente com 64 caracteres hexadecimais |
+| `SESSION_SECRET` | — | **ausente** | segredo atual de pelo menos 32 caracteres |
+| `DATABASE_URL` | — | **ausente** | referência privada do Postgres existente |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `USER_RESET_PASSWORD` | — | **ausentes** | manter os valores atuais |
+
+O frontend público recusa a configuração se receber o token interno, DATABASE_URL ou SESSION_SECRET. O backend aceita seu token de leitura **somente** em GET `/api/site` e `/api/site/imagem`, com o host público validado. O token não autoriza login, equipe, clientes, rascunhos ou gravações. Nunca use o prefixo NEXT_PUBLIC para segredos.
+
+Gere separadamente os valores de `API_PUBLIC_TOKEN` e `MFA_ENCRYPTION_KEY` com o comando de geração de segredos acima. Não altere nem perca a chave de criptografia depois de vincular os autenticadores: ela é necessária para ler os fatores já cadastrados e deve acompanhar o backup dos dados em um cofre de segredos.
+
+### Segurança do acesso
+
+A migração **014_security_boundaries.sql** adiciona sessões revogáveis, limites de autenticação compartilhados em PostgreSQL, convites individuais, permissões por módulo, fatores de autenticação e auditoria. Ela invalida os cookies administrativos antigos e os convites coletivos de cadastro. Os eventos, usuários, fotógrafos e históricos existentes são preservados. Os operadores atuais conservam Agenda e Clientes; somente a conta master administra o site até conceder a permissão correspondente em **Usuários → Permissões**.
+
+- **Cadastro de fotógrafos:** em Usuários, a conta master usa **Convidar fotógrafo**. O link fica vinculado ao e-mail, expira em 48 horas e permite um cadastro. Pode já definir a visibilidade restrita. O antigo Link da agenda continua sendo apenas o endereço para acessar a agenda; não autoriza novos cadastros. Confira as contas existentes, pois quem se cadastrou antes desta atualização permanece registrado.
+- **Dashboard:** após a senha, todos os administradores confirmam um segundo fator. No primeiro login, a própria pessoa adiciona a chave ao seu aplicativo autenticador, guarda os oito códigos de recuperação e confirma o código de seis dígitos. Sem confirmação não é criada uma sessão administrativa. A chave do autenticador fica criptografada com AES-256-GCM; códigos de recuperação são armazenados apenas como hash e são de uso único. Códigos TOTP já utilizados são rejeitados.
+- **Sessões:** duram no máximo oito horas e expiram após 30 minutos sem requisições autenticadas. Sair revoga o token no servidor. Senhas redefinidas e contas removidas perdem acesso. Permissões são relidas no servidor e suas mudanças têm efeito imediato.
+- **Limites de login:** oito verificações por identidade a cada janela de 15 minutos, mais um limite de origem. Os contadores são atômicos e persistem entre reinícios e réplicas. A identificação de IP usa o último endereço de x-forwarded-for recebido pelo frontend atrás do proxy; a limitação por conta permanece ativa independentemente desse cabeçalho.
+- **Atividades:** a conta master consulta as últimas 100 atividades em **Segurança**. O registro guarda ação, conta, identificador do destino e data, sem senhas, chaves, tokens ou códigos. As requisições de escrita validam a origem exata e o formato JSON.
+- **Navegador:** CSP com nonce por requisição, bloqueio de incorporação em iframe, nosniff, política de referência e HSTS em HTTPS. Os domínios internos continuam sem indexação e sem cache compartilhado.
+
+### Sequência de implantação e retorno
+
+1. **Teste:** use uma branch e um ambiente de homologação com Postgres separado e segredos próprios. Configure as três origens de teste; nunca copie o banco ou os segredos de produção para o teste local.
+2. **Backup:** antes de aplicar migrações em produção, crie um backup do Postgres no Railway e aguarde o estado concluído. Mantenha também uma cópia lógica externa protegida e teste a restauração em um banco separado. Ative backups diários; o backup do banco não substitui a guarda das chaves de criptografia e das variáveis.
+3. **Variáveis:** configure os novos segredos no backend antes de publicar a versão nova. Prepare o frontend público com somente seu token de leitura e o interno com `FRONTEND_MODE=internal`. Preserve os domínios atuais do dashboard e da agenda.
+4. **Banco e backend:** o pré-deploy aplica as migrações pendentes, incluindo **013** e **014**, em transação. Aguarde o backend ficar saudável; depois publique os frontends da mesma versão. Não publique este backend sem as variáveis novas: ele falha na inicialização para impedir uma configuração insegura.
+5. **Validação:** entre no dashboard, vincule seu autenticador e guarde os códigos de recuperação. Confira agenda, calendário, usuários, publicação e leitura do site. Confirme que um visitante não acessa APIs privadas e que o token público não consegue escrever.
+6. **Domínio:** só depois de validar a homologação e o backend novo, remova `alphasetstudio.com.br` do serviço antigo e associe ao frontend-site. Aponte os registros DNS para os valores indicados pelo Railway e aguarde HTTPS válido. Preserve `esporte.alphasetstudio.com.br`, que continua na Banlek. O serviço antigo deve ser mantido disponível para retorno até a validação final.
+7. **Retorno:** se a migração falhar, a transação é revertida e a versão nova não deve ser promovida. Se apenas o site falhar, volte seu domínio ao serviço anterior. Evite devolver autenticação ao backend antigo: a atualização corrige falhas de acesso e exige sessões novas. Uma restauração do banco precisa considerar os dados criados depois do backup e ser testada antes em banco separado.
+
+Para desenvolvimento local, use por exemplo dashboard `http://localhost:3000`, agenda `http://127.0.0.1:3000` e site `http://localhost:3002`. Inicie uma instância do frontend com cada arquivo de exemplo: o interno em 3000 e o público em 3002. O site público não recebe as variáveis privadas. Os testes `npm test` em backend e frontend cobrem as fronteiras de acesso, convites, permissões, revogação e autenticação em duas etapas com banco temporário isolado.

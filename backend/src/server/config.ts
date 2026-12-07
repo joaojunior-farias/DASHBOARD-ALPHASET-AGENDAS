@@ -1,7 +1,7 @@
-type Site = "dashboard" | "agenda";
+type Site = "dashboard" | "agenda" | "site";
 
 function readOrigin(variable: string) {
-  const value = process.env[variable];
+  const value = process.env[variable] || (variable === "SITE_URL" ? "https://alphasetstudio.com.br" : undefined);
   if (!value) throw new Error("Configure " + variable + ".");
   const url = new URL(value);
   const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
@@ -22,13 +22,18 @@ export function requestSite(headers: Pick<Headers, "get">) {
   const host = headers.get("x-alpha-set-host")?.toLowerCase();
   if (dashboard.host === host) return { kind: "dashboard" as const, origin: dashboard, agenda };
   if (agenda.host === host) return { kind: "agenda" as const, origin: agenda, agenda };
+  const publicSite = readOrigin("SITE_URL");
+  if (publicSite.hostname === dashboard.hostname || publicSite.hostname === agenda.hostname) {
+    if (publicSite.host === dashboard.host || publicSite.host === agenda.host) throw new Error("SITE_URL precisa ser diferente dos domínios privados.");
+  }
+  if (publicSite.host === host || (publicSite.protocol === "https:" && !publicSite.hostname.startsWith("www.") && "www." + publicSite.host === host)) return { kind: "site" as const, origin: publicSite, agenda };
   return null;
 }
 
 export function acceptsJson(headers: Pick<Headers, "get">, origin: URL) {
   const type = headers.get("content-type")?.split(";")[0].trim();
   const sender = headers.get("origin");
-  return type === "application/json" && (sender === null || sender === origin.origin)
+  return type === "application/json" && sender === origin.origin
     && headers.get("sec-fetch-site") !== "cross-site";
 }
 

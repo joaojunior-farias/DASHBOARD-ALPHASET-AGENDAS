@@ -1,6 +1,25 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, boolean, date, index, integer, numeric, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, customType, date, index, integer, jsonb, numeric, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { Period, Sport } from "../agenda-model.js";
+
+const binary = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+export const siteAssets = pgTable("site_assets", {
+  id: uuid("id").primaryKey(), mime: text("mime").notNull(), content: binary("content").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const siteEntries = pgTable("site_entries", {
+  id: uuid("id").primaryKey(), segment: text("segment").$type<"sports" | "studio">().notNull(),
+  title: text("title").notNull(), eventDate: date("event_date", { mode: "string" }).notNull(),
+  city: text("city").notNull().default(""), category: text("category").notNull().default(""),
+  externalUrl: text("external_url").notNull(), coverAssetId: uuid("cover_asset_id").references(() => siteAssets.id),
+  coverRemoteUrl: text("cover_remote_url").notNull().default(""), published: boolean("published").notNull().default(false),
+  featured: boolean("featured").notNull().default(false), sortOrder: integer("sort_order").notNull().default(0),
+  version: integer("version").notNull().default(1), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const siteConfiguration = pgTable("site_configuration", {
+  id: text("id").primaryKey(), content: jsonb("content").$type<Record<string, string>>().notNull(),
+  version: integer("version").notNull().default(1),
+});
 
 export const calendarOptions = pgTable("calendar_options", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -88,6 +107,7 @@ export const settings = pgTable("settings", {
 export const dashboardUsers = pgTable("dashboard_users", {
   id: uuid("id").primaryKey(),
   usernameKey: text("username_key").notNull().unique(),
+  permissions: text("permissions").array().notNull().default(sql`ARRAY['agenda','clients']::text[]`),
   passwordSalt: text("password_salt").notNull(),
   passwordHash: text("password_hash").notNull(),
   mustChangePassword: boolean("must_change_password").notNull().default(false),
@@ -121,3 +141,23 @@ export const photographerSessions = pgTable("photographer_sessions", {
   photographerId: uuid("photographer_id").notNull().references(() => photographers.id, { onDelete: "cascade" }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 }, (table) => [index("photographer_sessions_account_expiry").on(table.photographerId, table.expiresAt)]);
+
+export const dashboardSessions = pgTable("dashboard_sessions", {
+ tokenHash: text("token_hash").primaryKey(), role: text("role").$type<"master" | "operator">().notNull(),
+ subject: text("subject").notNull(), credentialVersion: integer("credential_version").notNull().default(1),
+ credentialStamp: text("credential_stamp").notNull(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+ lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const registrationInvites = pgTable("registration_invites", {
+ tokenHash: text("token_hash").primaryKey(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+ usedAt: timestamp("used_at", { withTimezone: true }), email: text("email").notNull().default(""),
+ onlySelectedEvents: boolean("only_selected_events").notNull().default(false),
+});
+export const adminFactors = pgTable("admin_factors", {
+ subject: text("subject").primaryKey(), secretCiphertext: text("secret_ciphertext").notNull(),
+ recoveryHashes: text("recovery_hashes").array().notNull(), lastCounter: integer("last_counter").notNull().default(0),
+});
+export const adminChallenges = pgTable("admin_challenges", {
+ tokenHash: text("token_hash").primaryKey(), subject: text("subject").notNull().unique(),
+ payload: jsonb("payload").$type<Record<string, unknown>>().notNull(), expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});

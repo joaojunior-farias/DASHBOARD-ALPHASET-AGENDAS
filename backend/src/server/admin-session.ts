@@ -1,80 +1,57 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { uuidPattern } from "../agenda-model.js";
+import { and, eq, gt } from "drizzle-orm";
 import { getDb } from "../db/index.js";
-import { dashboardUsers } from "../db/schema.js";
-
+import { dashboardSessions, dashboardUsers } from "../db/schema.js";
 export const adminCookie = "alpha_set_admin";
-export const adminSessionSeconds = 60 * 60 * 8;
-
+export const adminSessionSeconds = 8 * 60 * 60;
+export const modules = ["agenda", "clients", "site"] as const;
+export type Module = typeof modules[number];
 export type AdminSession = { role: "master"; subject: "master" } | { role: "operator"; subject: string; version: number };
-
-export function masterUsername() {
-  return process.env.ADMIN_USERNAME?.trim() || "AlphaSetStudio";
-}
-
+export type ActiveAdmin = AdminSession & { permissions: Module[] };
+export const hasPermission = (session: ActiveAdmin, permission: Module) => session.role === "master" || session.permissions.includes(permission);
+export function masterUsername() { return process.env.ADMIN_USERNAME?.trim() || "AlphaSetStudio"; }
 export function usernameKey(input: unknown) {
-  if (typeof input !== "string" || input.length > 80) return null;
-  const normalized = input.normalize("NFKC").trim();
-  if (normalized.length < 2 || normalized.length > 80 || /[\u0000-\u001f\u007f]/u.test(normalized)) return null;
-  return normalized.toLowerCase();
+ if (typeof input !== "string" || input.length > 80) return null;
+ const value = input.normalize("NFKC").trim();
+ return value.length >= 2 && !/[\u0000-\u001f\u007f]/u.test(value) ? value.toLowerCase() : null;
 }
-
 function masterPassword() {
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password || password.length < 12 || password.length > 256) {
-    throw new Error("Configure ADMIN_PASSWORD com 12 a 256 caracteres.");
-  }
-  return password;
+ const value = process.env.ADMIN_PASSWORD;
+ if (!value || value.length < 12 || value.length > 256) throw new Error("Configure ADMIN_PASSWORD com 12 a 256 caracteres.");
+ return value;
 }
-
 export function verifyMasterPassword(password: string) {
-  const digest = (value: string) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(password), digest(masterPassword()));
+ const hash = (value: string) => createHash("sha256").update(value).digest();
+ return timingSafeEqual(hash(password), hash(masterPassword()));
 }
-
-function signature(payload: string, role: AdminSession["role"]) {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret || secret.length < 32) throw new Error("Configure SESSION_SECRET com pelo menos 32 caracteres.");
-  const hash = createHmac("sha256", secret);
-  if (role === "master") {
-    hash.update(masterUsername()).update("\0").update(masterPassword()).update("\0");
-  }
-  return hash.update(payload).digest();
+export function credentialStamp(session: AdminSession) {
+ const secret = process.env.SESSION_SECRET;
+ if (!secret || secret.length < 32) throw new Error("Configure SESSION_SECRET.");
+ return createHmac("sha256", secret).update(session.role === "master" ? masterUsername() + "\0" + masterPassword() : session.subject + ":" + session.version).digest("hex");
 }
-
-export function newAdminSession(session: AdminSession) {
-  const expires = Math.floor(Date.now() / 1000) + adminSessionSeconds;
-  const identity = session.role === "master" ? ["2", session.role, session.subject] : ["3", session.role, session.subject, session.version];
-  const payload = [...identity, expires, randomBytes(16).toString("hex")].join(".");
-  return payload + "." + signature(payload, session.role).toString("hex");
+export const hashToken = (value: string) => createHash("sha256").update(value).digest("hex");
+export async function newAdminSession(session: AdminSession) {
+ const token = randomBytes(32).toString("hex");
+ await getDb().insert(dashboardSessions).values({ tokenHash: hashToken(token), role: session.role, subject: session.subject,
+  credentialVersion: session.role === "operator" ? session.version : 1, credentialStamp: credentialStamp(session), expiresAt: new Date(Date.now() + adminSessionSeconds * 1000) });
+ return token;
 }
-
-function readAdminSession(token: string | undefined): AdminSession | null {
-  const parts = token?.split(".") ?? [];
-  const [format, role, subject] = parts;
-  if (!((format === "2" && parts.length === 6) || (format === "3" && parts.length === 7))) return null;
-  const [expires, nonce, mac] = parts.slice(-3);
-  if (!/^\d{1,12}$/.test(expires) || !/^[a-f0-9]{32}$/.test(nonce) || !/^[a-f0-9]{64}$/.test(mac)) return null;
-  if (Number(expires) <= Math.floor(Date.now() / 1000)) return null;
-  const version = format === "2" ? 1 : Number(parts[3]);
-  const session: AdminSession | null = format === "2" && role === "master" && subject === "master"
-    ? { role, subject }
-    : role === "operator" && uuidPattern.test(subject) && Number.isInteger(version) && version > 0 ? { role, subject, version } : null;
-  if (!session) return null;
-  const payload = parts.slice(0, -1).join(".");
-  return timingSafeEqual(Buffer.from(mac, "hex"), signature(payload, session.role)) ? session : null;
+export async function revokeAdminSession(token: string | undefined) {
+ if (token && /^[a-f0-9]{64}$/.test(token)) await getDb().delete(dashboardSessions).where(eq(dashboardSessions.tokenHash, hashToken(token)));
 }
-
-export async function activeAdminSession(token: string | undefined) {
-  const session = readAdminSession(token);
-  if (session?.role !== "operator") return session;
-  const [account] = await getDb().select({ id: dashboardUsers.id }).from(dashboardUsers).where(and(
-    eq(dashboardUsers.id, session.subject), eq(dashboardUsers.passwordVersion, session.version), eq(dashboardUsers.mustChangePassword, false),
-  ));
-  return account ? session : null;
+export async function activeAdminSession(token: string | undefined): Promise<ActiveAdmin | null> {
+ if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+ const now = new Date();
+ const [row] = await getDb().update(dashboardSessions).set({ lastSeenAt: now }).where(and(eq(dashboardSessions.tokenHash, hashToken(token)),
+  gt(dashboardSessions.expiresAt, now), gt(dashboardSessions.lastSeenAt, new Date(now.getTime() - 30 * 60 * 1000)))).returning();
+ if (!row) return null;
+ const identity: AdminSession = row.role === "master" ? { role: "master", subject: "master" } : { role: "operator", subject: row.subject, version: row.credentialVersion };
+ if (row.credentialStamp !== credentialStamp(identity)) return null;
+ if (identity.role === "master") return { ...identity, permissions: [...modules] };
+ const [account] = await getDb().select().from(dashboardUsers).where(and(eq(dashboardUsers.id, row.subject), eq(dashboardUsers.passwordVersion, row.credentialVersion), eq(dashboardUsers.mustChangePassword, false)));
+ return account ? { ...identity, permissions: modules.filter(module => account.permissions.includes(module)) } : null;
 }
-
-export async function validAdminSession(token: string | undefined) {
-  return (await activeAdminSession(token)) !== null;
+export async function validAdminSession(token: string | undefined, permission?: Module) {
+ const session = await activeAdminSession(token);
+ return Boolean(session && (!permission || hasPermission(session, permission)));
 }

@@ -8,7 +8,6 @@ import { type EventDetails, isDistanceList, PERIODS, SPORTS, timePattern, uuidPa
 
 import { readCookie } from "./server/cookies.js";
 import { signedInPhotographer } from "./server/photographer-session.js";
-import { ensureInvite } from "./server/team-invite.js";
 import { todayInBelem } from "./event-dates.js";
 
 const effectiveEndDate = sql<string>`greatest(${events.date}, coalesce(${calendarEvents.endDate}, ${events.date}))::text`;
@@ -64,9 +63,9 @@ function eventDetails(input: Record<string, unknown>): EventDetails | null {
 
 export async function GET(request: Request) {
   const site = requestSite(request.headers);
-  if (!site) return error("Página indisponível.", 404);
+  if (!site || site.kind === "site") return error("Página indisponível.", 404);
   if (site.kind === "dashboard") {
-    if (!await validAdminSession(readCookie(request, adminCookie))) {
+    if (!await validAdminSession(readCookie(request, adminCookie), "agenda")) {
       return error(loginRequired(site.kind), 401);
     }
     const db = getDb();
@@ -91,7 +90,6 @@ export async function GET(request: Request) {
     for (const { id, eventId, name } of manual) grouped.get(eventId)?.manual.push({ id, name });
     for (const { eventId, photographerId } of recipients) grouped.get(eventId)?.recipientIds.push(photographerId);
     const invite = new URL(site.agenda);
-    invite.hash = "convite=" + await ensureInvite();
     return json({ events: [...grouped.values()].map((event) => ({ ...event, selectionVersion: selectionVersion(event.replies) })), invite: invite.href });
   }
 
@@ -118,7 +116,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const site = requestSite(request.headers);
-  if (!site) return error("Página indisponível.", 404);
+  if (!site || site.kind === "site") return error("Página indisponível.", 404);
   if (!acceptsJson(request.headers, site.origin)) return error("Solicitação inválida.", 403);
   let input: Record<string, unknown>;
   try {
@@ -163,7 +161,7 @@ export async function POST(request: Request) {
   }
 
   if (site.kind !== "dashboard") return error("Solicitação inválida.", 404);
-  if (!await validAdminSession(readCookie(request, adminCookie))) {
+  if (!await validAdminSession(readCookie(request, adminCookie), "agenda")) {
     return error(loginRequired(site.kind), 401);
   }
   const { action, eventId, dateRevision = 1 } = input;

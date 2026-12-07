@@ -1,4 +1,8 @@
-import { timingSafeEqual } from "node:crypto";
+import { serviceAuthorization } from "./service-auth.js";
+import { requestSite } from "./server/config.js";
+import { activeAdminSession, adminCookie } from "./server/admin-session.js";
+import { readCookie } from "./server/cookies.js";
+import { audit, cleanupSecurity } from "./server/security.js";
 import { serve } from "@hono/node-server";
 import * as agenda from "./agenda.js";
 import * as clients from "./clients.js";
@@ -6,14 +10,13 @@ import * as calendar from "./calendar.js";
 import * as photographers from "./photographers.js";
 import * as session from "./session.js";
 import * as users from "./users.js";
+import * as securityDashboard from "./security-dashboard.js";
+import * as site from "./site.js";
 import * as profile from "./profile.js";
 import { closeDb } from "./db/index.js";
 
-const token = process.env.API_SERVICE_TOKEN;
-if (!token || !/^[a-f0-9]{64}$/.test(token)) {
-  throw new Error("Configure API_SERVICE_TOKEN com 64 caracteres hexadecimais.");
-}
-const authorization = Buffer.from("Bearer " + token);
+const authorize = serviceAuthorization(process.env.API_SERVICE_TOKEN, process.env.API_PUBLIC_TOKEN);
+if (!/^[a-f0-9]{64}$/.test(process.env.MFA_ENCRYPTION_KEY || "") || (process.env.SESSION_SECRET?.length ?? 0) < 32) throw new Error("Configure MFA_ENCRYPTION_KEY e SESSION_SECRET antes de iniciar.");
 const port = Number(process.env.PORT || 3001);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("Configure PORT com um número de porta válido.");
@@ -23,13 +26,11 @@ function error(message: string, status: number) {
   return Response.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
-function authorized(request: Request) {
-  const attempt = Buffer.from(request.headers.get("authorization") ?? "");
-  return attempt.length === authorization.length && timingSafeEqual(attempt, authorization);
-}
-
 type Handler = (request: Request) => Response | Promise<Response>;
 const routes = new Map<string, { GET?: Handler; POST?: Handler }>([
+  ["/api/seguranca", securityDashboard],
+  ["/api/site", site],
+  ["/api/site/imagem", { GET: site.imageGET }],
   ["/api/agenda", agenda],
   ["/api/calendario", calendar],
   ["/api/clientes", clients],
@@ -43,7 +44,10 @@ const server = serve({
   hostname: process.env.HOST || "::",
   port,
   async fetch(request) {
-    if (!authorized(request)) return error("Acesso restrito.", 401);
+    if (request.method === "GET" && new URL(request.url).pathname === "/health") return Response.json({ status: "ok" });
+    const scope = authorize(request);
+    if (!scope) return error("Acesso restrito.", 401);
+    if (scope === "public" && requestSite(request.headers)?.kind !== "site") return error("Acesso restrito.", 403);
 
     const path = new URL(request.url).pathname;
     const handlers = routes.get(path);
@@ -52,7 +56,17 @@ const server = serve({
     const handle = method === "GET" || method === "POST" ? handlers[method] : undefined;
     if (!handle) return error("Método indisponível.", 405);
     try {
-      return await handle(request);
+      const actor = scope === "internal" && method === "POST" && requestSite(request.headers)?.kind === "dashboard"
+        ? await activeAdminSession(readCookie(request, adminCookie)) : null;
+      const auditInput = actor ? await request.clone().json().catch(() => null) : null;
+      const response = await handle(request);
+      if (actor && response.ok) {
+        const known = ["create","update","save","settings","remove","publish","unpublish","close","audience","assign","selection","review","reply","reset","visibility","invite","permissions","sair"];
+        const action = typeof auditInput?.action === "string" && known.includes(auditInput.action) ? auditInput.action : "post";
+        const target = auditInput?.id ?? auditInput?.eventId;
+        await audit(path + ":" + action, actor.subject, typeof target === "string" && /^[a-f0-9-]{36}$/.test(target) ? target : "");
+      }
+      return response;
     } catch (cause) {
       console.error("Falha no processamento da API:", cause instanceof Error ? cause.message : "Erro desconhecido.");
       return error("Não foi possível processar a solicitação.", 500);
@@ -62,7 +76,10 @@ const server = serve({
   console.log("Backend da agenda ouvindo na porta " + port + ".");
 });
 
+const cleanupTimer = setInterval(() => { void cleanupSecurity().catch(() => console.error("Falha na limpeza de sessões expiradas.")); }, 15 * 60 * 1000);
+cleanupTimer.unref();
 function shutdown() {
+  clearInterval(cleanupTimer);
   server.close(() => {
     void closeDb().catch((error: unknown) => {
       console.error(error);

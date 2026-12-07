@@ -44,7 +44,7 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
     const { newAdminSession } = await import("../dist/server/admin-session.js");
     const { newPhotographerSession } = await import("../dist/server/photographer-session.js");
     ({ closeDb } = await import("../dist/db/index.js"));
-    const adminCookie = `alpha_set_admin=${newAdminSession({ role: "master", subject: "master" })}`;
+    const adminCookie = `alpha_set_admin=${await newAdminSession({ role: "master", subject: "master" })}`;
     const photoId = randomUUID();
     await client.query("INSERT INTO photographers(id,name,email,password_salt,password_hash) VALUES($1,'Teste','teste@example.test','00','00')", [photoId]);
     const session = newPhotographerSession(photoId);
@@ -54,7 +54,7 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
     const shift = days => new Date(new Date(current + "T12:00:00Z").getTime() + days * 86400000).toISOString().slice(0, 10);
     const request = (path, input, photographer = false, cookie = photographer ? photoCookie : adminCookie) => new Request(`http://localhost:3001/api/${path}`, {
       method: input ? "POST" : "GET", headers: { "x-alpha-set-host": photographer ? "127.0.0.1:3000" : "localhost:3000",
-        "content-type": "application/json", cookie }, ...(input ? { body: JSON.stringify(input) } : {}),
+        "content-type": "application/json", origin: photographer ? process.env.AGENDA_URL : process.env.DASHBOARD_URL, cookie }, ...(input ? { body: JSON.stringify(input) } : {}),
     });
     const seedCard = async (date, selection, published = true) => {
       const id = randomUUID();
@@ -115,7 +115,7 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
     const guestCookie = `alpha_set_fotografo=${guestSession.token}`;
     const operatorId = randomUUID();
     await client.query("INSERT INTO dashboard_users(id,username_key,password_salt,password_hash) VALUES($1,'operador_teste','00','00')", [operatorId]);
-    const operatorCookie = `alpha_set_admin=${newAdminSession({ role: "operator", subject: operatorId, version: 1 })}`;
+    const operatorCookie = `alpha_set_admin=${await newAdminSession({ role: "operator", subject: operatorId, version: 1 })}`;
     const restrictedCard = await seedCard(current, undefined, false);
     await t.test("fotógrafo restrito não vê publicações gerais nem acessa por ID", async () => {
       const list = await (await agenda.GET(request("agenda", null, true, guestCookie))).json();
@@ -191,6 +191,149 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
       assert.equal((await client.query("SELECT id FROM calendar_events WHERE id=$1", [sibling])).rowCount, 1);
       assert.equal((await client.query("SELECT id FROM events WHERE id=$1", [futureId])).rowCount, 1);
       assert.equal((await calendar.POST(request("calendario", { action: "remove", id: extendedCalendar, version: 1 }))).status, 404);
+    });
+    process.env.SITE_URL = "https://alphasetstudio.com.br";
+    const website = await import("../dist/site.js");
+    const { metadataFromHtml, permittedPreviewUrl, publicAddress } = await import("../dist/link-preview.js");
+    const { defaultSiteSettings } = await import("../dist/site-model.js");
+    const publicRequest = (path = "site", input) => new Request(`https://api.example.test/api/${path}`, { method: input ? "POST" : "GET", headers: { "x-alpha-set-host": "alphasetstudio.com.br", "content-type": "application/json" }, ...(input ? { body: JSON.stringify(input) } : {}) });
+    const gallery = { action: "save", id: randomUUID(), version: 0, title: "Galeria de teste", eventDate: shift(-2), city: "Barcarena", category: "Corrida", segment: "sports", externalUrl: "https://alphaset.fotop.com/fotos/evento-teste", coverAssetId: null, coverRemoteUrl: "", published: false, featured: false, sortOrder: 0 };
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aFlsAAAAASUVORK5CYII=";
+    await t.test("site público não libera APIs privadas nem gravações", async () => {
+      assert.equal((await website.GET(publicRequest())).status, 200);
+      assert.equal((await website.POST(publicRequest("site", gallery))).status, 404);
+      assert.equal((await website.GET(request("site", null, true))).status, 404);
+      assert.equal((await website.POST(request("site", gallery, false, ""))).status, 401);
+      assert.equal((await website.GET(request("site", null, false, ""))).status, 401);
+      assert.equal((await agenda.GET(publicRequest("agenda"))).status, 404);
+      const cross = request("site", gallery); cross.headers.set("origin", "https://evil.example");
+      assert.equal((await website.POST(cross)).status, 403);
+    });
+    await t.test("rascunhos e capas ficam fora da vitrine até a publicação", async () => {
+      assert.equal((await website.POST(request("site", { ...gallery, image: png }))).status, 200);
+      assert.equal((await (await website.GET(publicRequest())).json()).entries.length, 0);
+      let admin = await (await website.GET(request("site"))).json();
+      const saved = admin.entries.find(e => e.id === gallery.id);
+      assert.ok(saved.coverAssetId);
+      const imagePath = `site/imagem?id=${saved.coverAssetId}`;
+      assert.equal((await website.imageGET(publicRequest(imagePath))).status, 404);
+      assert.equal((await website.imageGET(request(imagePath))).status, 200);
+      assert.equal((await website.POST(request("site", { ...gallery, version: 1, coverAssetId: saved.coverAssetId, published: true }))).status, 200);
+      const published = await (await website.GET(publicRequest())).json();
+      assert.equal(published.entries.length, 1);
+      assert.equal(published.entries[0].platform, "Fotop");
+      assert.ok(published.entries[0].coverUrl.startsWith("/api/site/imagem?id="));
+      assert.equal((await website.imageGET(publicRequest(imagePath))).headers.get("content-type"), "image/png");
+      assert.equal((await website.POST(request("site", { ...gallery, version: 1 }))).status, 409);
+      assert.equal((await website.POST(request("site", { ...gallery, version: 2, coverAssetId: saved.coverAssetId }))).status, 200);
+      assert.equal((await website.imageGET(publicRequest(imagePath))).status, 404);
+      assert.equal((await website.POST(request("site", { action: "remove", id: gallery.id, version: 3 }))).status, 200);
+      assert.equal((await (await website.GET(publicRequest())).json()).entries.length, 0);
+    });
+    await t.test("valida links, datas e imagens e protege versões da apresentação", async () => {
+      for (const externalUrl of ["javascript:alert(1)", "http://127.0.0.1/", "https://user:pass@example.com/"]) {
+        assert.equal((await website.POST(request("site", { ...gallery, externalUrl }))).status, 400);
+      }
+      assert.equal((await website.POST(request("site", { ...gallery, eventDate: "2026-02-30" }))).status, 400);
+      assert.equal((await website.POST(request("site", { ...gallery, image: "data:image/png;base64,SGVsbG8=" }))).status, 400);
+      assert.equal((await website.POST(request("site", { action: "settings", version: 0, settings: defaultSiteSettings }))).status, 200);
+      assert.equal((await website.POST(request("site", { action: "settings", version: 0, settings: defaultSiteSettings }))).status, 409);
+      const settings = { ...defaultSiteSettings, headline: "Um novo título." };
+      assert.equal((await website.POST(request("site", { action: "settings", version: 1, settings }))).status, 200);
+      assert.equal((await (await website.GET(publicRequest())).json()).settings.headline, settings.headline);
+    });
+    await t.test("importador só consulta plataformas permitidas e extrai metadados", () => {
+      assert.equal(permittedPreviewUrl("https://example.com/"), null);
+      assert.equal(permittedPreviewUrl("https://banlek.com.evil.example/"), null);
+      assert.ok(permittedPreviewUrl("https://alphaset.fotop.com/"));
+      for (const ip of ["127.0.0.1", "10.1.2.3", "192.168.0.1", "169.254.169.254", "::1", "::ffff:127.0.0.1", "fd00::1"]) assert.equal(publicAddress(ip), false);
+      assert.equal(publicAddress("8.8.8.8"), true);
+      const metadata = metadataFromHtml(`<meta property="og:title" content="Corrida &amp; Vida"><meta content="/capa.jpg" property="og:image">`, "https://alphaset.fotop.com/evento");
+      assert.deepEqual(metadata, { title: "Corrida & Vida", coverUrl: "https://alphaset.fotop.com/capa.jpg", platform: "Fotop" });
+    });
+    process.env.MFA_ENCRYPTION_KEY = 'c'.repeat(64);
+    const sessionApi = await import('../dist/session.js');
+    const photoApi = await import('../dist/photographers.js');
+    const { newTeamInvite, acceptTeamInvite } = await import('../dist/server/team-invite.js');
+    const { activeAdminSession, hashToken } = await import('../dist/server/admin-session.js');
+    const { rateLimit } = await import('../dist/server/security.js');
+    const { base32, totpCode } = await import('../dist/server/mfa.js');
+    const { serviceAuthorization } = await import('../dist/service-auth.js');
+    const cookiesOf = response => response.headers.getSetCookie().filter(value => !value.includes('Max-Age=0')).map(value => value.split(';')[0]).join('; ');
+    await t.test('credencial pública só autoriza leitura das duas rotas de publicação', () => {
+      const auth = serviceAuthorization('a'.repeat(64), 'b'.repeat(64));
+      for (const path of ['/api/site', '/api/site/imagem?id=' + randomUUID()]) assert.equal(auth(new Request('https://api.test' + path, { headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })), 'public');
+      for (const [path, method] of [['/api/agenda','GET'],['/api/usuarios','GET'],['/api/site','POST'],['/api/seguranca','GET']]) assert.equal(auth(new Request('https://api.test' + path, { method, headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })), null);
+      assert.throws(() => serviceAuthorization('a'.repeat(64), 'a'.repeat(64)));
+      assert.equal(auth(new Request('https://api.test/api/agenda', { headers: { authorization: 'Bearer ' + 'a'.repeat(64) } })), 'internal');
+    });
+    await t.test('cadastro sem convite é rejeitado e convites são individuais e de uso único', async () => {
+      const email = 'seguranca@example.test', input = { action:'cadastro',name:'Segurança Teste',email,password:'Senha-sintetica-2026!' };
+      assert.equal((await photoApi.POST(request('fotografos', input, true, ''))).status, 403);
+      const invite = await newTeamInvite(email, true);
+      const accepted = new Response(); assert.equal(await acceptTeamInvite(request('fotografos',null,true,''),accepted,new URL(process.env.AGENDA_URL),invite.token),true);
+      const cookie = cookiesOf(accepted);
+      assert.equal((await photoApi.POST(request('fotografos', {...input,email:'outra@example.test'}, true, cookie))).status,403);
+      const results = await Promise.all([photoApi.POST(request('fotografos',input,true,cookie)), photoApi.POST(request('fotografos',input,true,cookie))]);
+      assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+      assert.equal((await photoApi.POST(request('fotografos',input,true,cookie))).status,403);
+      const [account] = (await client.query('SELECT only_selected_events FROM photographers WHERE email=$1',[email])).rows;
+      assert.equal(account.only_selected_events,true);
+      const expired = await newTeamInvite('expirado@example.test',false);
+      await client.query("UPDATE registration_invites SET expires_at=now()-interval '1 second' WHERE token_hash=$1",[hashToken(expired.token)]);
+      assert.equal(await acceptTeamInvite(request('fotografos',null,true,''),new Response(),new URL(process.env.AGENDA_URL),expired.token),false);
+    });
+    await t.test('limite de tentativas é compartilhado e atômico entre chamadas concorrentes', async () => {
+      const identity = randomUUID();
+      const results = await Promise.all(Array.from({length:12},()=>rateLimit('test',identity,8,900)));
+      assert.equal(results.filter(Boolean).length,8);
+      for(let i=0;i<8;i++) assert.equal((await sessionApi.POST(request('sessao',{username:'inexistente-seguranca',password:'Senha-errada-2026!'},false,''))).status,401);
+      assert.equal((await sessionApi.POST(request('sessao',{username:'inexistente-seguranca',password:'Senha-errada-2026!'},false,''))).status,429);
+    });
+    await t.test('sair revoga o cookie no servidor e sessões ociosas expiram', async () => {
+      const cookie = 'alpha_set_admin=' + await newAdminSession({role:'master',subject:'master'});
+      assert.equal((await sessionApi.POST(request('sessao',{action:'sair'},false,cookie))).status,200);
+      assert.equal((await (await sessionApi.GET(request('sessao',null,false,cookie))).json()).signedIn,false);
+      const token = await newAdminSession({role:'master',subject:'master'});
+      await client.query("UPDATE dashboard_sessions SET last_seen_at=now()-interval '31 minutes' WHERE token_hash=$1",[hashToken(token)]);
+      assert.equal(await activeAdminSession(token),null);
+      assert.equal(await activeAdminSession('2.master.master.9999999999.old.signature'),null);
+    });
+    await t.test('permissões de módulos são aplicadas no servidor e alterações têm efeito imediato', async () => {
+      const id = randomUUID(); await client.query("INSERT INTO dashboard_users(id,username_key,password_salt,password_hash) VALUES($1,'seguranca_operador','00','00')",[id]);
+      const cookie = 'alpha_set_admin=' + await newAdminSession({role:'operator',subject:id,version:1});
+      assert.equal((await website.GET(request('site',null,false,cookie))).status,401);
+      assert.equal((await users.POST(request('usuarios',{action:'permissions',id,permissions:['site']},false,cookie))).status,403);
+      assert.equal((await users.POST(request('usuarios',{action:'permissions',id,permissions:['site']}))).status,200);
+      assert.equal((await website.GET(request('site',null,false,cookie))).status,200);
+      assert.equal((await agenda.GET(request('agenda',null,false,cookie))).status,401);
+      assert.equal((await users.POST(request('usuarios',{action:'permissions',id,permissions:['modulo-inexistente']}))).status,400);
+    });
+    await t.test('TOTP corresponde ao vetor RFC 6238 e o login exige vincular o autenticador', async () => {
+      const secret = base32(Buffer.from('12345678901234567890'));
+      assert.equal(secret,'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'); assert.equal(totpCode(secret,1),'287082');
+      const start = await sessionApi.POST(request('sessao',{username:'AlphaSetStudio',password:process.env.ADMIN_PASSWORD},false,''));
+      assert.equal(start.status,428); assert.ok(!cookiesOf(start).includes('alpha_set_admin='));
+      const { secondFactor } = await start.json(); assert.equal(secondFactor.stage,'enroll'); assert.equal(secondFactor.recoveryCodes.length,8);
+      const challengeCookie = cookiesOf(start), code = totpCode(secondFactor.secret,Math.floor(Date.now()/30000));
+      const result = await sessionApi.POST(request('sessao',{action:'verify-mfa',code},false,challengeCookie));
+      assert.equal(result.status,200);
+      const cookie = cookiesOf(result);
+      assert.equal((await (await sessionApi.GET(request('sessao',null,false,cookie))).json()).signedIn,true);
+      assert.equal((await sessionApi.POST(request('sessao',{action:'verify-mfa',code},false,challengeCookie))).status,401);
+      const [factor] = (await client.query("SELECT * FROM admin_factors WHERE subject='master'")).rows;
+      assert.ok(!factor.secret_ciphertext.includes(secondFactor.secret)); assert.ok(!JSON.stringify(factor).includes(secondFactor.recoveryCodes[0]));
+      const again = await sessionApi.POST(request('sessao',{username:'AlphaSetStudio',password:process.env.ADMIN_PASSWORD},false,''));
+      assert.deepEqual((await again.json()).secondFactor,{stage:'verify'});
+      const verifyCookie = cookiesOf(again);
+      assert.equal((await sessionApi.POST(request('sessao',{action:'verify-mfa',code},false,verifyCookie))).status,401);
+      assert.equal((await sessionApi.POST(request('sessao',{action:'verify-mfa',code:secondFactor.recoveryCodes[0]},false,verifyCookie))).status,200);
+      const third = await sessionApi.POST(request('sessao',{username:'AlphaSetStudio',password:process.env.ADMIN_PASSWORD},false,''));
+      assert.equal((await sessionApi.POST(request('sessao',{action:'verify-mfa',code:secondFactor.recoveryCodes[0]},false,cookiesOf(third)))).status,401);
+      await client.query("UPDATE admin_challenges SET expires_at=now()-interval '1 second' WHERE subject='master'");
+      assert.equal((await sessionApi.POST(request('sessao',{action:'verify-mfa',code:secondFactor.recoveryCodes[1]},false,cookiesOf(third)))).status,401);
+      const audit = (await client.query('SELECT * FROM security_audit')).rows;
+      assert.ok(audit.some(row=>row.action==='mfa.enrolled')); assert.ok(!JSON.stringify(audit).includes(secondFactor.secret));
     });
   } finally {
     await closeDb?.();

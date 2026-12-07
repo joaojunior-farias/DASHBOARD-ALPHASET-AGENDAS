@@ -16,7 +16,7 @@ function cleanText(value: unknown) {
 
 export async function GET(request: Request) {
   if (requestSite(request.headers)?.kind !== "dashboard") return json({ error: "Página indisponível." }, 404);
-  if (!await validAdminSession(readCookie(request, adminCookie))) return json({ error: "Entre no painel para continuar." }, 401);
+  if (!await validAdminSession(readCookie(request, adminCookie), "clients")) return json({ error: "Entre no painel para continuar." }, 401);
   const query = new URL(request.url).searchParams.get("busca");
   if (query !== null && query.length > 100) return json({ error: "Digite até 100 caracteres para buscar." }, 400);
   const normalized = (query ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const site = requestSite(request.headers);
   if (site?.kind !== "dashboard") return json({ error: "Página indisponível." }, 404);
-  if (!await validAdminSession(readCookie(request, adminCookie))) return json({ error: "Entre no painel para continuar." }, 401);
+  if (!await validAdminSession(readCookie(request, adminCookie), "clients")) return json({ error: "Entre no painel para continuar." }, 401);
   if (!acceptsJson(request.headers, site.origin)) return json({ error: "Solicitação inválida." }, 403);
   const value: unknown = await request.json().catch(() => null);
   if (!value || typeof value !== "object" || Array.isArray(value)) return json({ error: "Dados inválidos." }, 400);

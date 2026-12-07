@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, lte } from "drizzle-orm";
+import { and, eq, lte, gt, isNull } from "drizzle-orm";
 import { getDb } from "./db/index.js";
-import { photographers, photographerSessions } from "./db/schema.js";
+import { photographers, photographerSessions, registrationInvites } from "./db/schema.js";
 import { acceptsJson, requestSite } from "./server/config.js";
 import { matchesPassword, passwordCredentials, validPassword } from "./server/passwords.js";
 import { newPhotographerSession, readPhotographerSessionHash, setPhotographerSession } from "./server/photographer-session.js";
 import { acceptTeamInvite, clearTeamInvite, invitedParticipant } from "./server/team-invite.js";
+
+import { authAllowed, throttled, rateLimit } from "./server/security.js";
 
 function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -21,6 +23,7 @@ export async function POST(request: Request) {
   const input = value as Record<string, unknown>;
   const result = json({ ok: true });
   if (input.action === "convite") {
+    if (!await rateLimit("invite", request.headers.get("x-alpha-client-ip") || "unknown", 30, 300)) return throttled();
     return await acceptTeamInvite(request, result, site.origin, input.token)
       ? result : json({ error: "Este convite é inválido. Peça o link da agenda à Alpha Set." }, 403);
   }
@@ -41,8 +44,11 @@ export async function POST(request: Request) {
     return json({ error: "Informe um e-mail válido e uma senha de 12 a 256 caracteres." }, 400);
   }
 
+  if (!await authAllowed(request, email)) return throttled();
   if (input.action === "cadastro") {
-    const id = await invitedParticipant(request) ?? randomUUID();
+    const invite = await invitedParticipant(request);
+    if (!invite || invite.email && invite.email !== email) return json({ error: "Peça um convite individual à Alpha Set para criar sua conta." }, 403);
+    const id = randomUUID();
     const name = typeof input.name === "string" ? input.name.trim().replace(/\s+/gu, " ") : "";
     if (name.length < 2 || name.length > 80 || /[\u0000-\u001f\u007f]/u.test(name)) {
       return json({ error: "Informe um nome de 2 a 80 caracteres." }, 400);
@@ -50,10 +56,13 @@ export async function POST(request: Request) {
     const credentials = await passwordCredentials(password);
     const session = newPhotographerSession(id);
     const created = await db.transaction(async (tx) => {
-      // Keep the invite's participant ID so replies made in this browser follow the new account.
-      const [account] = await tx.insert(photographers).values({ id, name, email, ...credentials })
+      const [claimed] = await tx.update(registrationInvites).set({ usedAt: new Date() }).where(and(
+        eq(registrationInvites.tokenHash, invite.tokenHash), isNull(registrationInvites.usedAt), gt(registrationInvites.expiresAt, new Date())
+      )).returning();
+      if (!claimed) return false;
+      const [account] = await tx.insert(photographers).values({ id, name, email, onlySelectedEvents: invite.onlySelectedEvents, ...credentials })
         .onConflictDoNothing().returning({ id: photographers.id });
-      if (!account) return false;
+      if (!account) { await tx.update(registrationInvites).set({ usedAt: null }).where(eq(registrationInvites.tokenHash, invite.tokenHash)); return false; }
       await tx.insert(photographerSessions).values(session.data);
       return true;
     });

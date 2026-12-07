@@ -1,12 +1,14 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { uuidPattern } from "./agenda-model.js";
 import { getDb } from "./db/index.js";
-import { dashboardProfiles, dashboardUsers, photographers, photographerSessions } from "./db/schema.js";
-import { activeAdminSession, adminCookie, masterUsername, usernameKey } from "./server/admin-session.js";
+import { dashboardProfiles, dashboardUsers, photographers, photographerSessions, dashboardSessions, adminFactors, adminChallenges } from "./db/schema.js";
+import { activeAdminSession, adminCookie, masterUsername, usernameKey, hasPermission, modules } from "./server/admin-session.js";
 import { acceptsJson, requestSite } from "./server/config.js";
 import { readCookie } from "./server/cookies.js";
 import { createDashboardUser } from "./server/dashboard-users.js";
 import { passwordCredentials, validPassword } from "./server/passwords.js";
+
+import { newTeamInvite } from "./server/team-invite.js";
 
 function json(value: unknown, status: number) {
   return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -16,12 +18,13 @@ export async function GET(request: Request) {
   if (requestSite(request.headers)?.kind !== "dashboard") return json({ error: "Página indisponível." }, 404);
   const session = await activeAdminSession(readCookie(request, adminCookie));
   if (!session) return json({ error: "Entre no painel para continuar." }, 401);
+  if (session.role !== "master" && !hasPermission(session, "agenda")) return json({ error: "Sem permissão para a equipe." }, 403);
   const db = getDb();
   const team = await db.select({ id: photographers.id, name: photographers.name, email: photographers.email,
     mustChangePassword: photographers.mustChangePassword, onlySelectedEvents: photographers.onlySelectedEvents }).from(photographers).orderBy(asc(photographers.name), asc(photographers.email));
   if (session.role !== "master") return json({ photographers: team.map(({ id, name, email, onlySelectedEvents }) => ({ id, name, email, onlySelectedEvents })) }, 200);
   const users = await db.select({ id: dashboardUsers.id, name: dashboardUsers.usernameKey,
-    mustChangePassword: dashboardUsers.mustChangePassword }).from(dashboardUsers).orderBy(asc(dashboardUsers.usernameKey));
+    mustChangePassword: dashboardUsers.mustChangePassword, permissions: dashboardUsers.permissions }).from(dashboardUsers).orderBy(asc(dashboardUsers.usernameKey));
   return json({ users, photographers: team, resetAvailable: validPassword(process.env.USER_RESET_PASSWORD) }, 200);
 }
 
@@ -44,6 +47,18 @@ export async function POST(request: Request) {
     return json({ error: "Solicitação inválida." }, 400);
   }
 
+  if (body.action === "invite") {
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof body.onlySelectedEvents !== "boolean") return json({ error: "Informe o e-mail do fotógrafo." }, 400);
+    const invite = await newTeamInvite(email, body.onlySelectedEvents);
+    const url = new URL(site.agenda); url.hash = "convite=" + invite.token;
+    return json({ invite: url.href, expiresAt: invite.expiresAt.toISOString() }, 201);
+  }
+  if (body.action === "permissions") {
+    if (typeof body.id !== "string" || !uuidPattern.test(body.id) || !Array.isArray(body.permissions) || !body.permissions.length || body.permissions.some(value => !modules.includes(value)) || new Set(body.permissions).size !== body.permissions.length) return json({ error: "Selecione as permissões do operador." }, 400);
+    const [account] = await getDb().update(dashboardUsers).set({ permissions: body.permissions }).where(eq(dashboardUsers.id, body.id)).returning({ id: dashboardUsers.id });
+    return account ? json({ ok: true }, 200) : json({ error: "Conta indisponível." }, 404);
+  }
   if (body.action === "reset") return resetPassword(body);
   if (body.action === "remove") return removeUser(body);
   if (body.action === "visibility") {
@@ -75,7 +90,12 @@ async function removeUser(body: Record<string, unknown>) {
   const removed = await getDb().transaction(async (tx) => {
     if (kind === "operator") {
       const [account] = await tx.delete(dashboardUsers).where(eq(dashboardUsers.id, id)).returning({ id: dashboardUsers.id });
-      if (account) await tx.delete(dashboardProfiles).where(eq(dashboardProfiles.subject, id));
+      if (account) {
+        await tx.delete(dashboardProfiles).where(eq(dashboardProfiles.subject, id));
+        await tx.delete(dashboardSessions).where(eq(dashboardSessions.subject, id));
+        await tx.delete(adminFactors).where(eq(adminFactors.subject, id));
+        await tx.delete(adminChallenges).where(eq(adminChallenges.subject, id));
+      }
       return Boolean(account);
     }
     // Account sessions and event permissions cascade; historical replies retain their names.

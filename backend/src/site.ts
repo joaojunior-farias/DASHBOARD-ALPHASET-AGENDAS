@@ -1,0 +1,104 @@
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { getDb } from "./db/index.js";
+import { siteAssets, siteConfiguration, siteEntries } from "./db/schema.js";
+import { uuidPattern } from "./agenda-model.js";
+import { adminCookie, validAdminSession } from "./server/admin-session.js";
+import { acceptsJson, requestSite } from "./server/config.js";
+import { readCookie } from "./server/cookies.js";
+import { defaultSiteSettings, platformFor, publicHttpsUrl } from "./site-model.js";
+import { previewEventLink } from "./link-preview.js";
+
+const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
+const text = (value: unknown, max: number) => typeof value === "string" && value.length <= max && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value) ? value.trim() : null;
+export async function GET(request: Request) {
+  const site = requestSite(request.headers);
+  if (!site || site.kind === "agenda") return json({ error: "Página indisponível." }, 404);
+  const admin = site.kind === "dashboard";
+  if (admin && !await validAdminSession(readCookie(request, adminCookie), "site")) return json({ error: "Entre no painel para continuar." }, 401);
+  const db = getDb();
+  const [configuration] = await db.select().from(siteConfiguration).where(eq(siteConfiguration.id, "main"));
+  const rows = await db.select().from(siteEntries).where(admin ? undefined : eq(siteEntries.published, true))
+    .orderBy(desc(siteEntries.featured), asc(siteEntries.sortOrder), desc(siteEntries.eventDate), asc(siteEntries.id));
+  return json({ settings: { ...defaultSiteSettings, ...configuration?.content }, version: configuration?.version ?? 0,
+    siteUrl: process.env.SITE_URL || "https://alphasetstudio.com.br", entries: rows.map(({ createdAt, ...entry }) => ({ ...entry,
+      platform: platformFor(entry.externalUrl), coverUrl: entry.coverAssetId ? `/api/site/imagem?id=${entry.coverAssetId}` : entry.coverRemoteUrl })) });
+}
+export async function POST(request: Request) {
+  const site = requestSite(request.headers);
+  if (site?.kind !== "dashboard") return json({ error: "Página indisponível." }, 404);
+  if (!await validAdminSession(readCookie(request, adminCookie), "site")) return json({ error: "Entre no painel para continuar." }, 401);
+  if (!acceptsJson(request.headers, site.origin)) return json({ error: "Solicitação inválida." }, 403);
+  const raw = await request.text();
+  if (Buffer.byteLength(raw) > 3_000_000) return json({ error: "Imagem muito grande." }, 413);
+  let input: Record<string, unknown>;
+  try { input = JSON.parse(raw); if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error(); }
+  catch { return json({ error: "Dados inválidos." }, 400); }
+  const db = getDb();
+  if (input.action === "preview") {
+    try { return json(await previewEventLink(input.url)); }
+    catch { return json({ error: "Não foi possível buscar a capa. Envie uma imagem manualmente ou confira o link da Banlek/Fotop." }, 422); }
+  }
+  if (input.action === "settings") {
+    if (!Number.isInteger(input.version) || Number(input.version) < 0 || !input.settings || typeof input.settings !== "object") return json({ error: "Recarregue as configurações." }, 400);
+    const settings: Record<string, string> = {};
+    for (const key of Object.keys(defaultSiteSettings)) {
+      const value = text((input.settings as Record<string, unknown>)[key], key === "about" ? 2000 : 800);
+      if (!value || (key.endsWith("Url") || key.endsWith("Instagram")) && !publicHttpsUrl(value)
+        || key === "whatsapp" && !/^\d{10,15}$/.test(value)) return json({ error: "Confira os textos, links HTTPS e WhatsApp com DDI e DDD." }, 400);
+      settings[key] = value;
+    }
+    const saved = input.version === 0
+      ? await db.insert(siteConfiguration).values({ id: "main", content: settings }).onConflictDoNothing().returning()
+      : await db.update(siteConfiguration).set({ content: settings, version: sql`${siteConfiguration.version} + 1` }).where(and(eq(siteConfiguration.id, "main"), eq(siteConfiguration.version, Number(input.version)))).returning();
+    return saved.length ? json({ ok: true }) : json({ error: "Outra pessoa alterou o site. Recarregue antes de salvar." }, 409);
+  }
+  if (typeof input.id !== "string" || !uuidPattern.test(input.id) || !Number.isInteger(input.version) || Number(input.version) < 0) return json({ error: "Reabra o cadastro." }, 400);
+  const id = input.id, version = Number(input.version);
+  if (input.action === "remove") {
+    const removed = await db.delete(siteEntries).where(and(eq(siteEntries.id, id), eq(siteEntries.version, version))).returning();
+    return removed.length ? json({ ok: true }) : json({ error: "Cadastro alterado ou indisponível. Recarregue a lista." }, 409);
+  }
+  if (input.action !== "save") return json({ error: "Ação inválida." }, 400);
+  const title = text(input.title, 140), city = text(input.city, 100), category = text(input.category, 80);
+  const externalUrl = publicHttpsUrl(input.externalUrl);
+  const date = typeof input.eventDate === "string" ? input.eventDate : "";
+  if (!title || city === null || category === null || !externalUrl || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date
+    || (input.segment !== "sports" && input.segment !== "studio") || typeof input.published !== "boolean" || typeof input.featured !== "boolean") return json({ error: "Confira título, segmento, data e link HTTPS da galeria." }, 400);
+  const coverRemoteUrl = input.coverRemoteUrl === "" ? "" : publicHttpsUrl(input.coverRemoteUrl);
+  const assetId = input.coverAssetId === null ? null : typeof input.coverAssetId === "string" && uuidPattern.test(input.coverAssetId) ? input.coverAssetId : undefined;
+  if (coverRemoteUrl === null || assetId === undefined || !Number.isInteger(input.sortOrder) || Math.abs(Number(input.sortOrder)) > 10000) return json({ error: "Confira a capa e a ordem de exibição." }, 400);
+  let image: { id: string; mime: string; content: Buffer } | undefined;
+  if (input.image !== undefined) {
+    const match = typeof input.image === "string" && input.image.match(/^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/);
+    if (!match) return json({ error: "Envie uma capa JPG, PNG ou WebP." }, 400);
+    const content = Buffer.from(match[2], "base64"), mime = "image/" + match[1];
+    const valid = mime === "image/jpeg" ? content.subarray(0, 3).equals(Buffer.from([255,216,255]))
+      : mime === "image/png" ? content.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+      : content.subarray(0,4).toString() === "RIFF" && content.subarray(8,12).toString() === "WEBP";
+    if (!valid || content.length < 12 || content.length > 2097152) return json({ error: "Envie uma imagem válida de até 2 MB após otimização." }, 400);
+    image = { id: randomUUID(), mime, content };
+  }
+  if (assetId && !(await db.select({ id: siteAssets.id }).from(siteAssets).where(eq(siteAssets.id, assetId))).length) return json({ error: "Capa indisponível. Envie novamente." }, 400);
+  return db.transaction(async tx => {
+    // Serialize changes to this entry; stale edits must not upload orphaned covers.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"site:" + id}, 0))`);
+    const [existing] = await tx.select().from(siteEntries).where(eq(siteEntries.id, id));
+    if ((existing?.version ?? 0) !== version) return json({ error: "Cadastro alterado. Recarregue antes de salvar." }, 409);
+    if (image) await tx.insert(siteAssets).values(image);
+    const values = { title, city, category, externalUrl, eventDate: date, segment: input.segment as "sports" | "studio", published: input.published as boolean,
+      featured: input.featured as boolean, sortOrder: Number(input.sortOrder), coverRemoteUrl, coverAssetId: image?.id ?? assetId };
+    if (existing) await tx.update(siteEntries).set({ ...values, version: version + 1 }).where(eq(siteEntries.id, id));
+    else await tx.insert(siteEntries).values({ id, ...values });
+    return json({ ok: true });
+  });
+}
+export async function imageGET(request: Request) {
+  const site = requestSite(request.headers), id = new URL(request.url).searchParams.get("id");
+  if (!site || site.kind === "agenda" || !id || !uuidPattern.test(id)) return new Response(null, { status: 404 });
+  const admin = site.kind === "dashboard" && await validAdminSession(readCookie(request, adminCookie), "site");
+  if (!admin && !(await getDb().select({ id: siteEntries.id }).from(siteEntries).where(and(eq(siteEntries.coverAssetId, id), eq(siteEntries.published, true))).limit(1)).length) return new Response(null, { status: 404 });
+  const [asset] = await getDb().select().from(siteAssets).where(eq(siteAssets.id, id));
+  return asset ? new Response(new Uint8Array(asset.content), { headers: { "Content-Type": asset.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } }) : new Response(null, { status: 404 });
+}
