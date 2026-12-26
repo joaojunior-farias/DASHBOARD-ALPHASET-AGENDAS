@@ -111,7 +111,7 @@ Abra o painel em http://localhost:3000 e a agenda dos fotógrafos em http://127.
 
 ## Site público da empresa
 
-O deploy público do frontend atende **alphasetstudio.com.br**, com as páginas **Início**, **/esporte** e **/studio**. O site tem identidade preta e laranja, menu lateral sem login público, apresentação, contatos e galerias com busca, filtros e até nove cards por página. A área do dashboard continua protegida nos domínios privados.
+O deploy público do frontend atende **alphasetstudio.com.br**, com as páginas **Início**, **/esporte** e **/studio**. A página inicial é uma tela de escolha entre Alpha Set Esporte e Alpha Set Studio, com o título e a apresentação configurados no painel. Ela não exibe galerias: os dois acessos levam a **/esporte** e **/studio**, respectivamente. As páginas de cada área mantêm apresentação, contatos e galerias com busca, filtros e até nove cards por página. O link **Escolher área** retorna à entrada principal; **Quem somos** abre a apresentação na própria página da área. A área do dashboard continua protegida nos domínios privados.
 
 No dashboard, abra **Site da Alpha Set**:
 

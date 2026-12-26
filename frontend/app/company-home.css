@@ -1,0 +1,105 @@
+.company-entry{min-height:100svh;display:flex;flex-direction:column}
+.company-entry-header,.company-entry-footer{width:min(1320px,100%);margin-inline:auto;display:flex;align-items:center;justify-content:space-between;gap:24px;padding-inline:40px}
+.company-entry-header{min-height:90px}
+.company-entry-header img{display:block;width:145px;height:58px;object-fit:contain}
+.company-entry-signature{color:#777168;font-size:10px;letter-spacing:2px;text-transform:uppercase}
+.company-entry-main{position:relative;isolation:isolate;overflow:hidden;flex:1;display:flex;align-items:center;margin:0 24px;background:radial-gradient(ellipse at 100% 0,#71402755,transparent 60%),#191713;color:#fffaf3;border-radius:6px}
+.company-entry-content{width:min(1200px,100%);margin:auto;padding:clamp(32px,5vh,64px) 40px;position:relative;z-index:1}
+.company-entry-intro{max-width:760px}
+.company-entry-intro .company-eyebrow{color:#ffac79}
+.company-entry-intro h1{font-size:clamp(42px,5.4vw,76px);font-weight:800;line-height:1.04;letter-spacing:-3px;max-width:730px;margin:22px 0 18px;text-wrap:balance;white-space:pre-line;overflow-wrap:anywhere}
+.company-entry-intro>p{max-width:610px;font-size:15px;line-height:1.7;color:#c9c0b5;white-space:pre-line;overflow-wrap:anywhere}
+.company-entry-orbits{position:absolute;width:620px;height:620px;top:-270px;right:-180px;pointer-events:none;transform:rotate(-25deg)}
+.company-entry-orbits span{position:absolute;inset:0;border:1px solid #ff9a5f22;border-radius:50%}
+.company-entry-orbits span:nth-child(2){inset:65px}
+.company-entry-orbits span:nth-child(3){inset:130px}
+.company-entry-choices{margin-top:36px}
+.company-entry-choices>h2{font-size:13px;line-height:1.5;letter-spacing:.2px;font-weight:500;color:#e8ded0;margin-bottom:16px}
+.company-entry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.company-entry-motion{min-width:0;display:flex;animation:company-entry-float 7s ease-in-out infinite}
+.company-entry-motion:nth-child(2){animation-delay:-3.5s}
+.company-entry-motion:focus-within{animation-play-state:paused}
+.company-entry-card{display:flex;flex:1;flex-direction:column;min-width:0;padding:25px 28px 22px;border:1px solid transparent;border-radius:22px;transform:scale(1);transition:transform .5s cubic-bezier(.2,.75,.25,1),box-shadow .5s,border-color .4s,background .4s}
+.company-entry-card:active{transform:scale(.985);transition-duration:.15s}
+.company-entry-card:focus-visible{transform:translateY(-3px) scale(1.015)}
+.company-entry-sports{background:#38251a;border-color:#85502e}
+.company-entry-studio{background:#f1ede5;color:#211e19!important}
+.company-entry-card-top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.company-entry-card-top>span{font-size:9px;font-weight:700;letter-spacing:1.7px}
+.company-entry-sports .company-entry-card-top{color:#ffb586}
+.company-entry-studio .company-entry-card-top{color:#6b6053}
+.company-entry-card h3{font-size:clamp(25px,2.6vw,36px);line-height:1.15;letter-spacing:-1.1px;font-weight:500}
+.company-entry-card h3 strong{font-weight:800}
+.company-entry-sports h3 strong{color:#ff9755}
+.company-entry-card>p{font-size:12px;line-height:1.65;max-width:400px;margin:12px 0 24px;color:#dcc5b4}
+.company-entry-studio>p{color:#655d51}
+.company-entry-card-action{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:16px;border-top:1px solid #ffffff26;margin-top:auto;font-size:11px;font-weight:700;line-height:1.5}
+.company-entry-sports .company-entry-card-action svg{color:#ff9755}
+.company-entry-studio .company-entry-card-action{border-color:#211e1926}
+.company-entry-card-action svg{transition:transform .4s cubic-bezier(.2,.75,.25,1)}
+.company-entry-footer{min-height:66px;font-size:10px;color:#767065;line-height:1.5}
+.company-entry-footer small{font-size:10px}
+.company-entry .company-skip:focus{position:absolute;top:12px;left:12px;z-index:3}
+.company-entry-main a:focus-visible{outline-color:#ffab71;outline-offset:5px}
+@keyframes company-entry-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@media(hover:hover) and (pointer:fine){
+  .company-entry-motion:hover{animation-play-state:paused}
+  .company-entry-card:hover{transform:translateY(-4px) scale(1.025);box-shadow:0 20px 45px #0004}
+  .company-entry-sports:hover{background:#462b1b;border-color:#ff914d}
+  .company-entry-studio:hover{background:#fffaf2;border-color:#d6b28e}
+  .company-entry-card:hover .company-entry-card-action svg{transform:translate(3px,-3px)}
+}
+@media(min-width:601px) and (max-height:800px){
+  .company-entry-header{min-height:76px}
+  .company-entry-footer{min-height:54px}
+  .company-entry-content{padding-block:28px}
+  .company-entry-intro h1{font-size:clamp(42px,4.8vw,64px);margin:18px 0 14px}
+  .company-entry-intro>p{font-size:14px}
+  .company-entry-choices{margin-top:26px}
+  .company-entry-card{padding-top:21px;padding-bottom:19px}
+  .company-entry-card-top{margin-bottom:14px}
+  .company-entry-card>p{margin-bottom:18px}
+}
+@media(max-width:850px){
+  .company-entry-header,.company-entry-footer{padding-inline:26px}
+  .company-entry-content{padding-inline:28px}
+  .company-entry-main{margin-inline:16px}
+  .company-entry-intro h1{font-size:56px;max-width:600px}
+  .company-entry-card{padding:22px}
+  .company-entry-card h3{font-size:28px}
+  .company-entry-grid{grid-template-columns:1fr;gap:18px}
+}
+@media(max-width:600px){
+  .company-entry-header{min-height:72px;padding-inline:22px;gap:18px}
+  .company-entry-header img{width:116px;height:47px}
+  .company-entry-signature{font-size:8px;letter-spacing:1.2px;text-align:right}
+  .company-entry-main{margin-inline:10px;align-items:flex-start}
+  .company-entry-content{padding:28px 20px 30px}
+  .company-entry-intro .company-eyebrow{font-size:8px;letter-spacing:1.5px}
+  .company-entry-intro h1{font-size:clamp(34px,10.5vw,48px);letter-spacing:-1.5px;margin:18px 0 14px}
+  .company-entry-intro>p{font-size:13px;line-height:1.6}
+  .company-entry-choices{margin-top:25px}
+  .company-entry-choices>h2{font-size:12px;margin-bottom:13px}
+  .company-entry-grid{grid-template-columns:1fr;gap:16px}
+  .company-entry-card{padding:20px;border-radius:20px}
+  .company-entry-card-top{margin-bottom:11px}
+  .company-entry-card-top>span{font-size:8px;letter-spacing:1.3px}
+  .company-entry-card-top svg{width:19px;height:19px}
+  .company-entry-card h3{font-size:27px;letter-spacing:-.8px}
+  .company-entry-card>p{font-size:13px;margin:10px 0 15px;line-height:1.55}
+  .company-entry-card-action{font-size:11px;padding-top:12px;gap:10px}
+  .company-entry-card-action svg{width:20px;height:20px}
+  .company-entry-footer{padding:18px 22px;min-height:56px;gap:10px 16px;flex-wrap:wrap;font-size:10px}
+  .company-entry-footer small{font-size:10px;margin-left:auto}
+}
+@media(max-width:360px){
+  .company-entry-content{padding-inline:16px}
+  .company-entry-card{padding:18px}
+  .company-entry-card h3{font-size:25px}
+  .company-entry-signature{max-width:110px;line-height:1.7}
+}
+@media(prefers-reduced-motion:reduce){
+  .company-entry-motion{animation:none}
+  .company-entry-card,.company-entry-card:hover,.company-entry-card:focus-visible,.company-entry-card:active{transform:none}
+  .company-entry-card:hover .company-entry-card-action svg{transform:none}
+}

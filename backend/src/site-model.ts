@@ -1,6 +1,6 @@
 export const defaultSiteSettings = {
-  headline: "Histórias que merecem ficar.",
-  introduction: "Fotografia e filmes para o esporte, os encontros e os momentos que fazem parte da sua história.",
+  headline: "Dois universos. O mesmo olhar.",
+  introduction: "Esporte, eventos e conteúdo para marcas. Escolha a Alpha Set que você quer conhecer.",
   about: "A Alpha Set atua com fotografia e filmes em Barcarena e região. Nosso trabalho se divide entre coberturas esportivas, eventos e ensaios em estúdio.",
   sportsTitle: "Seu esforço. Nosso olhar.",
   sportsDescription: "Corridas, ciclismo, treinos e outras coberturas esportivas. Escolha o evento e encontre seus registros.",

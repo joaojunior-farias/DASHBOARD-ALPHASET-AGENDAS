@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { DashboardShell } from "../dashboard-shell";
 import { apiRequest, Dialog, RequestError, useSubmit } from "../agenda-ui";
 import type { SiteData, SiteEntry, SiteSettings } from "../company-model";
+import { homePresentation } from "../company-model";
 import "./site-manager.css";
 
 const settingsFields: [keyof SiteSettings, string, boolean?][] = [
@@ -31,11 +32,12 @@ export function SiteManager() {
 }
 function SettingsForm({ data, reload }: { data: SiteData; reload: () => Promise<void> }) {
   const { busy, error, submit } = useSubmit(); const [saved, setSaved] = useState(false);
+  const settings = { ...data.settings, ...homePresentation(data.settings) };
   return <form className="site-settings-form" onChange={() => setSaved(false)} onSubmit={e => void submit(e, async fields => {
     const settings = Object.fromEntries(settingsFields.map(([key]) => [key, fields.get(key)]));
     await apiRequest({ action: "settings", version: data.version, settings }, "/api/site"); await reload(); setSaved(true);
-  })}><h2>Conteúdo da empresa</h2><p>Estas informações aparecem nas páginas públicas de Início, Esporte e Studio e Eventos.</p><div className="site-settings-grid">{settingsFields.map(([key, label, multiline]) => <label key={key}>{label}{multiline ? <textarea name={key} defaultValue={data.settings[key]} required maxLength={key === "about" ? 2000 : 800} rows={4} />
-    : <input name={key} defaultValue={data.settings[key]} type={key.endsWith("Url") || key.endsWith("Instagram") ? "url" : "text"} required maxLength={800} />}</label>)}</div>{error && <p className="error" role="alert">{error}</p>}{saved && <p role="status">Apresentação salva.</p>}<button disabled={busy} className="button primary">{busy ? "Salvando..." : "Salvar apresentação"}</button></form>;
+  })}><h2>Conteúdo da empresa</h2><p>Estas informações aparecem nas páginas públicas de Início, Esporte e Studio e Eventos.</p><div className="site-settings-grid">{settingsFields.map(([key, label, multiline]) => <label key={key}>{label}{multiline ? <textarea name={key} defaultValue={settings[key]} required maxLength={key === "about" ? 2000 : 800} rows={4} />
+    : <input name={key} defaultValue={settings[key]} type={key.endsWith("Url") || key.endsWith("Instagram") ? "url" : "text"} required maxLength={800} />}</label>)}</div>{error && <p className="error" role="alert">{error}</p>}{saved && <p role="status">Apresentação salva.</p>}<button disabled={busy} className="button primary">{busy ? "Salvando..." : "Salvar apresentação"}</button></form>;
 }
 function EntryForm({ entry, save }: { entry: SiteEntry | null; save: (input: Record<string, unknown>) => Promise<void> }) {
   const { busy, error, submit } = useSubmit();
