@@ -1,4 +1,10 @@
 .site-manager{max-width:1450px}
+.site-preview-links{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px;background:#fff4e9;border:1px solid #ead2bb;border-radius:12px;margin-bottom:26px}
+.site-preview-links h2{font-size:18px;margin:0 0 8px}
+.site-preview-links p{font-size:13px;line-height:1.6;color:#6d5744;margin:0;max-width:650px}
+.site-preview-links>div+div{display:flex;flex-wrap:wrap;gap:10px;flex-shrink:0}
+@media(max-width:1050px){.site-preview-links{flex-direction:column;align-items:flex-start}}
+@media(max-width:600px){.site-preview-links{padding:18px}.site-preview-links>div+div{width:100%;flex-direction:column}.site-preview-links .button{width:100%;min-height:44px}}
 .site-manager-heading{display:flex;gap:24px;justify-content:space-between;align-items:center;margin:12px 0 28px}
 .site-manager-heading h1{font-size:30px;margin:8px 0}
 .site-manager-heading p,.site-manager-note,.site-settings-form>p{color:#777;font-size:13px;line-height:1.7}

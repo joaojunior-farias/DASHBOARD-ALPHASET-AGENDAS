@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { ExternalLink, ImagePlus, Link2, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DashboardShell } from "../dashboard-shell";
@@ -22,6 +23,7 @@ export function SiteManager() {
   const entries = data?.entries.filter(e => (e.title + " " + e.city).toLocaleLowerCase("pt-BR").includes(query.toLocaleLowerCase("pt-BR"))) ?? [];
   const pages = Math.max(1, Math.ceil(entries.length / 9)), current = Math.min(page, pages);
   return <DashboardShell area="site"><main className="main site-manager"><header className="site-manager-heading"><div><span className="eyebrow">Site público</span><h1>Site da Alpha Set</h1><p>Apresente a empresa e publique as galerias que seus clientes vão encontrar.</p></div>{data && <a className="button outline" href={data.siteUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} /> Abrir site</a>}</header>
+    <section className="site-preview-links" aria-labelledby="site-preview-title"><div><h2 id="site-preview-title">Prévias de trabalho</h2><p>Esporte e Studio mostram uma tela de site em construção ao público. Use estas prévias para acompanhar as páginas completas em desenvolvimento.</p></div><div><Link className="button outline" href="/site/previa/esporte" target="_blank" rel="noopener noreferrer">Prévia Esporte <ExternalLink size={16} /></Link><Link className="button outline" href="/site/previa/studio" target="_blank" rel="noopener noreferrer">Prévia Studio <ExternalLink size={16} /></Link></div></section>
     <nav className="site-tabs" aria-label="Conteúdo do site"><button className={tab === "galleries" ? "selected" : ""} onClick={() => setTab("galleries")}>Galerias e eventos</button><button className={tab === "settings" ? "selected" : ""} onClick={() => setTab("settings")}>Apresentação e links</button></nav>
     {error && <p className="error" role="alert">{error} <button className="button outline" onClick={() => void reload().catch(e => setError(e.message))}>Tentar novamente</button></p>}{!data && !error && <p role="status">Carregando o site...</p>}
     {data && (tab === "settings" ? <SettingsForm data={data} reload={reload} /> : <><div className="site-manager-toolbar"><label><Search size={17} /><input placeholder="Buscar galeria ou cidade" value={query} onChange={e => { setQuery(e.target.value); setPage(1); }} /></label><button className="button primary" onClick={() => setEditor("new")}><Plus size={17} /> Nova galeria</button></div><p className="site-manager-note">A publicação aqui é independente dos cards da equipe. Galerias de eventos passados continuam disponíveis até você despublicar.</p>

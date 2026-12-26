@@ -1,0 +1,28 @@
+.company-holding-main{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;flex:1;margin:0 24px;background:radial-gradient(ellipse at 100% 0,#71402755,transparent 65%),#191713;color:#fffaf3;border-radius:12px}
+.company-holding-content{position:relative;z-index:1;display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:70px;width:min(1200px,100%);margin:auto;padding:70px 40px}
+.company-holding-intro .company-eyebrow{color:#ffac79}
+.company-holding-intro h1{font-size:clamp(48px,5.8vw,84px);line-height:1.04;letter-spacing:-3px;max-width:600px;margin-top:26px;text-wrap:balance;overflow-wrap:anywhere}
+.company-holding-message{padding:36px;background:#ffffff06;border:1px solid #ffffff20;border-radius:24px;min-width:0}
+.company-holding-status{display:flex;align-items:center;gap:12px;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#ffb380;font-weight:700}
+.company-holding-spinner{height:18px;width:18px;flex:0 0 18px;border:2px solid #ffb38030;border-top-color:#ffb380;border-radius:50%;animation:company-holding-spin 1.8s linear infinite}
+.company-holding-message h2{font-size:36px;line-height:1.13;letter-spacing:-1px;margin:26px 0 20px}
+.company-holding-message p{font-size:14px;line-height:1.7;color:#cfc6ba;max-width:340px}
+.company-holding-message p+p{margin-top:15px}
+.company-holding-whatsapp{display:flex;align-items:center;justify-content:center;gap:11px;min-height:52px;margin-top:28px;padding:16px 18px;background:#ff751f;color:#21170f!important;border-radius:12px;font-size:12px;font-weight:700;line-height:1.5;transition:background .2s,transform .2s}
+.company-holding-whatsapp:focus-visible{outline:3px solid #ffb380;outline-offset:5px}
+.company-holding-whatsapp:active{transform:scale(.98)}
+@media(hover:hover) and (pointer:fine){.company-holding-whatsapp:hover{background:#ff9654;transform:translateY(-2px)}}
+@keyframes company-holding-spin{to{transform:rotate(360deg)}}
+@media(max-width:950px){.company-holding-content{gap:35px;padding:55px 32px}.company-holding-message{padding:28px}.company-holding-intro h1{font-size:60px}.company-holding-whatsapp{font-size:11px;padding-inline:13px;gap:9px}}
+@media(max-width:700px){
+  .company-holding-main{margin-inline:10px;align-items:flex-start}
+  .company-holding-content{grid-template-columns:1fr;gap:32px;padding:40px 22px}
+  .company-holding-intro h1{font-size:clamp(40px,10.5vw,60px);letter-spacing:-1.7px;margin-top:20px;max-width:520px}
+  .company-holding-intro .company-eyebrow{font-size:9px;letter-spacing:1.4px}
+  .company-holding-message{padding:27px 24px;border-radius:20px}
+  .company-holding-message h2{font-size:32px;margin:22px 0 16px}
+  .company-holding-message p{font-size:14px}
+  .company-holding-whatsapp{font-size:12px;margin-top:24px}
+}
+@media(max-width:360px){.company-holding-content{padding:32px 16px;gap:28px}.company-holding-message{padding:24px 18px}.company-holding-whatsapp{font-size:11px;gap:8px}}
+@media(prefers-reduced-motion:reduce){.company-holding-spinner{animation:none}.company-holding-whatsapp:hover,.company-holding-whatsapp:active{transform:none}}

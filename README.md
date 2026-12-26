@@ -111,7 +111,13 @@ Abra o painel em http://localhost:3000 e a agenda dos fotógrafos em http://127.
 
 ## Site público da empresa
 
-O deploy público do frontend atende **alphasetstudio.com.br**, com as páginas **Início**, **/esporte** e **/studio**. A página inicial é uma tela de escolha entre Alpha Set Esporte e Alpha Set Studio, com o título e a apresentação configurados no painel. Ela não exibe galerias: os dois acessos levam a **/esporte** e **/studio**, respectivamente. As páginas de cada área mantêm apresentação, contatos e galerias com busca, filtros e até nove cards por página. O link **Escolher área** retorna à entrada principal; **Quem somos** abre a apresentação na própria página da área. A área do dashboard continua protegida nos domínios privados.
+O deploy público do frontend atende **alphasetstudio.com.br**, com as páginas **Início**, **/esporte** e **/studio**. A página inicial é uma tela de escolha entre Alpha Set Esporte e Alpha Set Studio, com o título e a apresentação configurados no painel. Ela não exibe galerias: os dois acessos levam a **/esporte** e **/studio**, respectivamente. As páginas completas de cada área, preservadas nas prévias internas, mantêm apresentação, contatos e galerias com busca, filtros e até nove cards por página. A área do dashboard continua protegida nos domínios privados.
+
+Durante a construção, **/esporte** e **/studio** mostram somente o título de cada área, aviso de site em construção e WhatsApp. O cabeçalho mantém a marca, sem menus ou galerias. A página inicial continua oferecendo a escolha entre as duas áreas.
+
+As páginas completas ficam preservadas em **/site/previa/esporte** e **/site/previa/studio**, exclusivamente no domínio do dashboard, com login e permissão de administração do site. Os botões **Prévia Esporte** e **Prévia Studio** em **Site da Alpha Set** abrem esses links. A navegação entre áreas permanece nas prévias; as galerias exibidas ali são apenas as publicadas. As prévias não são indexáveis e não ficam disponíveis no domínio público ou na agenda da equipe.
+
+O favicon usa somente o símbolo laranja da marca, com SVG escalável, PNGs de 16, 32 e 48 pixels, ICO com essas resoluções e ícone Apple de 180 pixels. A configuração no layout é compartilhada pelo site público, dashboard e agenda.
 
 No dashboard, abra **Site da Alpha Set**:
 
