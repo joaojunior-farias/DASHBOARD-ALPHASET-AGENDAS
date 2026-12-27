@@ -16,6 +16,17 @@ export const siteEntries = pgTable("site_entries", {
   featured: boolean("featured").notNull().default(false), sortOrder: integer("sort_order").notNull().default(0),
   version: integer("version").notNull().default(1), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+export const siteCalendarEvents = pgTable("site_calendar_events", {
+  id: uuid("id").primaryKey(), title: text("title").notNull(), eventDate: date("event_date", {mode:"string"}).notNull(),
+  gatheringTime: text("gathering_time").notNull().default(""), startTime: text("start_time").notNull(),
+  location: text("location").notNull(), city: text("city").notNull().default(""), modality: text("modality").notNull(),
+  distances: text("distances").notNull(), whatsapp: text("whatsapp").notNull(),
+  coverAssetId: uuid("cover_asset_id").references(()=>siteAssets.id), coverRemoteUrl: text("cover_remote_url").notNull().default(""),
+  published: boolean("published").notNull().default(false), featured: boolean("featured").notNull().default(false),
+  artworkEnabled: boolean("artwork_enabled").notNull().default(false),
+  storyAssetId: uuid("story_asset_id").references(()=>siteAssets.id), feedAssetId: uuid("feed_asset_id").references(()=>siteAssets.id),
+  version: integer("version").notNull().default(1), createdAt: timestamp("created_at", {withTimezone:true}).notNull().defaultNow(),
+});
 export const siteConfiguration = pgTable("site_configuration", {
   id: text("id").primaryKey(), content: jsonb("content").$type<Record<string, string>>().notNull(),
   version: integer("version").notNull().default(1),

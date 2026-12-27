@@ -20,5 +20,5 @@ export default async function Page({ params }: { params: Promise<{ segment: stri
   const response = await callBackend(incoming,"/api/site");
   if (!response.ok) return <main className="company-unavailable"><h1>Não foi possível carregar o calendário.</h1><Link href="/site">Voltar ao painel</Link></main>;
   const data = await response.json() as SiteData;
-  return <><aside className="company-preview-notice" aria-label="Prévia interna"><div><strong>Prévia do calendário esportivo</strong><p>Eventos ilustrativos para revisar o visual e a navegação. O cadastro será ajustado na próxima etapa.</p></div><Link href="/site">Voltar ao painel</Link></aside><SportsSite data={data} today={sportsToday()} page="calendar"/></>;
+  return <><aside className="company-preview-notice" aria-label="Prévia interna"><div><strong>Prévia do calendário esportivo</strong><p>Calendário cadastrado na Gestão do Esporte. Os visitantes continuam vendo o site em construção.</p></div><Link href="/site">Voltar ao painel</Link></aside><SportsSite data={data} today={sportsToday()} page="calendar"/></>;
 }

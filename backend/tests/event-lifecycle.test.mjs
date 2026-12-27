@@ -7,6 +7,14 @@ import { join } from "node:path";
 import test from "node:test";
 import EmbeddedPostgres from "embedded-postgres";
 import pg from "pg";
+import {deflateSync} from "node:zlib";
+
+function transparentPng(width,height) {
+  const crc=bytes=>{let value=0xffffffff;for(const byte of bytes){value^=byte;for(let i=0;i<8;i++)value=(value>>>1)^((value&1)?0xedb88320:0)}return (value^0xffffffff)>>>0};
+  const chunk=(type,data)=>{const body=Buffer.concat([Buffer.from(type),data]),size=Buffer.alloc(4),checksum=Buffer.alloc(4);size.writeUInt32BE(data.length);checksum.writeUInt32BE(crc(body));return Buffer.concat([size,body,checksum])};
+  const header=Buffer.alloc(13);header.writeUInt32BE(width,0);header.writeUInt32BE(height,4);header[8]=8;header[9]=6;
+  return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',deflateSync(Buffer.alloc((width*4+1)*height))),chunk('IEND',Buffer.alloc(0))]).toString('base64');
+}
 
 test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "alpha-lifecycle-"));
@@ -274,6 +282,44 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
       assert.equal((await save('sportsWorkItems',[...items,row],5)).status,400);
       assert.equal((await save('sportsBannerItems',items,5)).status,400);
       assert.equal((await (await website.GET(publicRequest())).json()).settings.sportsWorkItems,'[]');
+    });
+    await t.test("calendário esportivo persiste eventos e destaques sem misturar a agenda interna", async () => {
+      const row={action:'calendar-save',id:randomUUID(),version:0,title:'Corrida do site',eventDate:shift(1),modality:'Corrida de rua',gatheringTime:'05:30',startTime:'06:00',location:'Praia do Caripi',city:'Barcarena / PA',distances:'5 km e 10 km',whatsapp:'5591999998888',coverAssetId:null,coverRemoteUrl:'',published:true};
+      const post=input=>website.POST(request('site',input));
+      assert.equal((await website.POST(request('site',row,false,''))).status,401);
+      assert.equal((await website.POST(publicRequest('site',row))).status,404);
+      const cross=request('site',row);cross.headers.set('origin','https://invalid.example');assert.equal((await website.POST(cross)).status,403);
+      for(const invalid of [{eventDate:'2026-02-30'},{startTime:'25:00'},{gatheringTime:'5:30'},{whatsapp:'123'},{coverRemoteUrl:'http://localhost/x.jpg'},{coverAssetId:randomUUID()},{modality:''}])assert.equal((await post({...row,...invalid})).status,400);
+      const rows=Array.from({length:5},(_,i)=>({...row,id:randomUUID(),title:'Prova '+i,eventDate:shift(i+1)}));
+      for(const input of rows)assert.equal((await post(input)).status,200);
+      assert.equal((await post(rows[0])).status,409);
+      let admin=await (await website.GET(request('site'))).json();
+      assert.equal(admin.calendarEvents.length,5);assert.equal(admin.entries.length,0);
+      assert.equal((await (await website.GET(publicRequest())).json()).calendarEvents,undefined);
+      const highlights=await Promise.all(rows.map(e=>post({action:'calendar-feature',id:e.id,version:1,featured:true})));
+      assert.equal(highlights.filter(r=>r.status===200).length,4);assert.equal(highlights.filter(r=>r.status===400).length,1);
+      admin=await (await website.GET(request('site'))).json();
+      const selected=admin.calendarEvents.find(e=>e.featured);
+      assert.equal((await post({...selected,action:'calendar-save',published:false})).status,200);
+      admin=await (await website.GET(request('site'))).json();
+      const draft=admin.calendarEvents.find(e=>e.id===selected.id);assert.equal(draft.featured,false);
+      assert.equal((await post({action:'calendar-feature',id:draft.id,version:draft.version,featured:true})).status,400);
+      const entry=admin.calendarEvents.find(e=>e.published);
+      assert.equal((await post({action:'calendar-artwork',id:entry.id,version:entry.version,artworkEnabled:true,storyAssetId:null,feedAssetId:null})).status,200);
+      assert.equal((await post({action:'calendar-artwork',id:entry.id,version:entry.version+1,artworkEnabled:true,storyAssetId:randomUUID(),feedAssetId:null})).status,400);
+      const pngUpload=await website.POST(request('site',{action:'asset',image:png}));const pngAsset=(await pngUpload.json()).url.split('=')[1];
+      assert.equal((await post({action:'calendar-artwork',id:entry.id,version:entry.version+1,artworkEnabled:true,storyAssetId:pngAsset,feedAssetId:null})).status,400);
+      assert.equal((await website.imageGET(publicRequest('site/imagem?id='+pngAsset))).status,404);
+      const frameUpload=await website.POST(request('site',{action:'asset',image:transparentPng(1080,1920)}));const frameId=(await frameUpload.json()).url.split('=')[1];
+      assert.equal((await post({action:'calendar-artwork',id:entry.id,version:entry.version+1,artworkEnabled:true,storyAssetId:frameId,feedAssetId:null})).status,200);
+      const artworkData=await (await website.GET(request('site'))).json();assert.equal(artworkData.calendarEvents.find(e=>e.id===entry.id).storyUrl,'/api/site/imagem?id='+frameId);
+      assert.equal((await website.imageGET(publicRequest('site/imagem?id='+frameId))).status,404);
+      assert.equal((await post({...entry,action:'calendar-save',version:entry.version+2,eventDate:shift(-1)})).status,200);
+      const past=await (await website.GET(request('site'))).json();const old=past.calendarEvents.find(e=>e.id===entry.id);assert.equal(old.featured,false);assert.equal(old.artworkEnabled,true);
+      assert.equal((await post({action:'calendar-feature',id:old.id,version:old.version,featured:true})).status,400);
+      assert.equal((await post({action:'calendar-remove',id:old.id,version:1})).status,409);
+      assert.equal((await post({action:'calendar-remove',id:old.id,version:old.version})).status,200);
+      assert.equal((await (await website.GET(request('site'))).json()).calendarEvents.length,4);
     });
     await t.test("importador só consulta plataformas permitidas e extrai metadados", () => {
       assert.equal(permittedPreviewUrl("https://example.com/"), null);

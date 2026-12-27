@@ -38,3 +38,20 @@ test('inscrição abre somente o rascunho do WhatsApp, identificando exemplos',(
   for(const value of [event.title,'27/12/2026',event.startTime,event.location,event.distances])assert.ok(message.includes(value));
   assert.equal(new URL(calendarWhatsapp('5591982257330',{...event,demo:false})).searchParams.get('text').includes('demonstração'),false);
 });
+
+test('destaques manuais têm prioridade e vagas restantes acompanham os próximos eventos',()=>{
+  const rows=calendarExamples('2026-12-26').map((e,i)=>({...e,id:String(i),demo:false,featured:false}));
+  rows.push({...rows[0],id:'late',eventDate:'2027-03-20',featured:true});
+  assert.deepEqual(upcomingRaces(rows,'2026-12-26').map(e=>e.id),['late','0','1','2']);
+  rows.push({...rows[0],id:'new-january',eventDate:'2027-01-02'});
+  assert.deepEqual(upcomingRaces(rows,'2026-12-26').map(e=>e.id),['late','0','1','new-january']);
+  assert.equal(upcomingRaces([{...rows[0],eventDate:'2026-12-25',featured:true},...rows.slice(1)],'2026-12-26').some(e=>e.id==='0'),false);
+  assert.equal(upcomingRaces([{...rows[0],published:false,featured:true}],'2026-12-26').length,0);
+});
+test('inscrição usa o WhatsApp específico do organizador quando informado',()=>{
+  const event={...calendarExamples('2026-12-26')[0],demo:false,whatsapp:'5591999998888'};
+  const url=new URL(calendarWhatsapp('5591888887777',event));
+  assert.equal(url.pathname,'/5591999998888');
+  assert.match(url.searchParams.get('text'),/Quero informações/);
+  assert.equal(url.searchParams.get('text').includes('Alpha Set!'),false);
+});

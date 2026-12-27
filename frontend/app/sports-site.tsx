@@ -8,6 +8,7 @@ import type { InstagramPost, SiteData, SiteVisualItem } from "./company-model";
 import { visualItems } from "./company-model";
 import { contactWhatsapp, instagramHandle, normalizeSearch, sportsEvents } from "./sports-model";
 import type { SportsEntry } from "./sports-model";
+import { SportsArtwork } from "./sports-artwork";
 import { FeaturedRaces, RaceCalendar, calendarUrl } from "./sports-calendar";
 import { WorkCarousel } from "./sports-work-carousel";
 import { previewWorkItems, workDescription } from "./sports-media-model";
@@ -43,7 +44,7 @@ function SportsEventCard({ entry, handle, index, example }: { entry: SportsEntry
   </article>;
 }
 
-export function SportsSite({ data, today, page = "home" }: { data: SiteData; today: string; page?: "home" | "calendar" }) {
+export function SportsSite({ data, today, page = "home" }: { data: SiteData; today: string; page?: "home" | "calendar" | "artwork" }) {
   const s = data.settings, handle = instagramHandle(s.sportsInstagram);
   const [dark, setDark] = useState(false), [drawer, setDrawer] = useState(false), [reduceMotion, setReduceMotion] = useState(false);
   const [query, setQuery] = useState(""), [visible, setVisible] = useState(6), [instagramPage, setInstagramPage] = useState(0);
@@ -58,7 +59,7 @@ export function SportsSite({ data, today, page = "home" }: { data: SiteData; tod
   const illustration = !data.instagram?.posts.length && !manualPosts.length;
   const events = sportsEvents(data.entries, s.sportsDemoEvents !== "false").filter(entry => normalizeSearch(entry.title + " " + entry.city + " " + entry.category).includes(normalizeSearch(query)));
   const publishedCalendar = (data.calendarEvents || []).filter(event => event.published);
-  const calendarEvents = publishedCalendar.length ? publishedCalendar : calendarExamples(today);
+  const calendarEvents = data.calendarEvents === undefined ? calendarExamples(today) : publishedCalendar;
   const homeUrl = "/site/previa/esporte";
   const homeAnchor = (anchor: string) => page === "home" ? anchor : homeUrl + anchor;
   const phone = s.sportsWhatsapp || s.whatsapp;
@@ -89,11 +90,6 @@ export function SportsSite({ data, today, page = "home" }: { data: SiteData; tod
   },[page,reduceMotion]);
 
   function toggleTheme() { setDark(value => { try { localStorage.setItem("alpha-sport-theme", value ? "light" : "dark"); } catch {} return !value; }); }
-  function feature(url: string, label: string) {
-    setDrawer(false);
-    if (url) window.open(url, "_blank", "noopener,noreferrer");
-    else setNotice(`O acesso a ${label} está preparado. Cadastre o endereço em Gestão do Esporte → Apresentação e links para ativar este botão.`);
-  }
   function moveInstagram(direction: number) {
     const track = instagramTrack.current; if (!track) return;
     const next = Math.max(0, Math.min(posts.length - 1, instagramPage + direction * (innerWidth > 750 ? 3 : 1)));
@@ -104,16 +100,16 @@ export function SportsSite({ data, today, page = "home" }: { data: SiteData; tod
     event.preventDefault(); const fields = new FormData(event.currentTarget);
     window.open(contactWhatsapp(phone, String(fields.get("name")), subject, String(fields.get("message"))), "_blank", "noopener,noreferrer");
   }
-  const navigation = <><Link href={homeUrl} onClick={() => setDrawer(false)}>Início</Link><Link href={homeAnchor("#fotos")} onClick={() => setDrawer(false)}>Suas fotos</Link><Link href={calendarUrl} onClick={() => setDrawer(false)}>Calendário de eventos</Link><button onClick={() => feature(s.sportsArtworkUrl, "Arte Eu Vou")}>Arte Eu Vou <ArrowUpRight size={17}/></button><Link href={homeAnchor("#contato")} onClick={() => setDrawer(false)}>Fale conosco</Link><Link href={homeAnchor("#instagram")} onClick={() => setDrawer(false)}>Instagram</Link><Link href="/site">Voltar ao gestor</Link></>;
+  const navigation = <><Link href={homeUrl} onClick={() => setDrawer(false)}>Início</Link><Link href={homeAnchor("#fotos")} onClick={() => setDrawer(false)}>Suas fotos</Link><Link href={calendarUrl} onClick={() => setDrawer(false)}>Calendário de eventos</Link><Link href="/site/previa/esporte/eu-vou" onClick={()=>setDrawer(false)}>Arte Eu Vou <ArrowUpRight size={17}/></Link><Link href={homeAnchor("#contato")} onClick={() => setDrawer(false)}>Fale conosco</Link><Link href={homeAnchor("#instagram")} onClick={() => setDrawer(false)}>Instagram</Link><Link href="/site">Voltar ao gestor</Link></>;
 
   return <div ref={root} className={`sport-preview${motionReady ? " sport-motion-ready" : ""}`} data-theme={dark ? "dark" : "light"}>
-    <a href={page === "calendar" ? "#race-calendar-title" : "#fotos"} className="sport-skip">Pular para os eventos</a>
+    <a href={page === "calendar" ? "#race-calendar-title" : page === "artwork" ? "#sport-artwork" : "#fotos"} className="sport-skip">Pular para os eventos</a>
     <header className="sport-header" data-reveal><div><Link href={homeAnchor("#inicio")} aria-label="Alpha Set Esporte, início"><img src="/alpha-set.png" alt="Alpha Set" width="145" height="58" /></Link><span>FOTOGRAFIA & FILMES ESPORTIVOS</span></div><button className="sport-menu-button" aria-label="Abrir menu" aria-expanded={drawer} onClick={() => setDrawer(true)}><span>Menu</span><Menu size={21}/></button></header>
     <dialog ref={menuDialog} className="sport-menu-dialog" aria-label="Menu Alpha Set Esporte" onCancel={() => setDrawer(false)} onClick={event => { if (event.target === event.currentTarget) setDrawer(false); }}><div><img src="/alpha-set.png" alt="Alpha Set" width="145" height="58" /><button onClick={() => setDrawer(false)} aria-label="Fechar menu"><X size={25} /></button></div><p>ALPHA SET ESPORTE</p><nav>{navigation}</nav></dialog>
     <main className="sport-main" id="inicio">
-      {page === "calendar" ? <RaceCalendar events={calendarEvents} today={today} phone={phone}/> : <>
+      {page === "artwork" ? <SportsArtwork events={calendarEvents}/> : page === "calendar" ? <RaceCalendar events={calendarEvents} today={today} phone={phone}/> : <>
       <FeaturedRaces events={calendarEvents} today={today} phone={phone}/>
-      <section className="sport-access" aria-labelledby="sport-access-title"><div className="sport-access-heading" data-reveal><h2 id="sport-access-title">O que você <em>procura?</em></h2></div><div className="sport-access-grid"><a href="#fotos" className="sport-access-card photos" data-reveal><Camera size={27}/><span><strong>Suas fotos</strong><small>Encontre seus registros</small></span><ArrowUpRight size={22}/></a><Link href={calendarUrl} className="sport-access-card calendar" data-reveal><CalendarDays size={27}/><span><strong>Calendário de eventos</strong><small>Planeje sua próxima largada</small></span><ArrowUpRight size={22}/></Link><button className="sport-access-card artwork" data-reveal onClick={()=>feature(s.sportsArtworkUrl,"Arte Eu Vou")}><ImageIcon size={27}/><span><strong>Arte Eu Vou</strong><small>Seu próximo desafio em uma arte</small></span><ArrowUpRight size={22}/></button><a href="#contato" className="sport-access-card contact" data-reveal><MessageCircle size={27}/><span><strong>Fale conosco</strong><small>Converse com a Alpha Set</small></span><ArrowUpRight size={22}/></a></div></section>
+      <section className="sport-access" aria-labelledby="sport-access-title"><div className="sport-access-heading" data-reveal><h2 id="sport-access-title">O que você <em>procura?</em></h2></div><div className="sport-access-grid"><a href="#fotos" className="sport-access-card photos" data-reveal><Camera size={27}/><span><strong>Suas fotos</strong><small>Encontre seus registros</small></span><ArrowUpRight size={22}/></a><Link href={calendarUrl} className="sport-access-card calendar" data-reveal><CalendarDays size={27}/><span><strong>Calendário de eventos</strong><small>Planeje sua próxima largada</small></span><ArrowUpRight size={22}/></Link><Link href="/site/previa/esporte/eu-vou" className="sport-access-card artwork" data-reveal><ImageIcon size={27}/><span><strong>Arte Eu Vou</strong><small>Seu próximo desafio em uma arte</small></span><ArrowUpRight size={22}/></Link><a href="#contato" className="sport-access-card contact" data-reveal><MessageCircle size={27}/><span><strong>Fale conosco</strong><small>Converse com a Alpha Set</small></span><ArrowUpRight size={22}/></a></div></section>
 
       <section className="sport-events" id="fotos" aria-labelledby="sport-events-title"><div className="sport-section-top" data-reveal><div><span className="sport-section-label">SUA PROVA EM IMAGENS</span><h2 id="sport-events-title">Encontre <em>suas fotos.</em></h2></div><label className="sport-search"><Search size={19} aria-hidden="true" /><span className="sport-sr">Pesquise seu evento esportivo</span><input type="search" value={query} placeholder="Pesquise seu evento esportivo..." onChange={event => { setQuery(event.target.value); setVisible(6); }} /></label></div>
         <div className="sport-events-grid">{events.slice(0, visible).map((entry, index) => <SportsEventCard key={entry.id + entry.coverUrl} entry={entry} index={index} handle={handle} example={() => setNotice("Este evento é uma demonstração da prévia. Os eventos reais cadastrados no gestor levam diretamente ao álbum informado em Veja suas fotos aqui.")} />)}</div>

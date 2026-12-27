@@ -1,0 +1,25 @@
+CREATE TABLE site_calendar_events (
+  id uuid PRIMARY KEY,
+  title text NOT NULL,
+  event_date date NOT NULL,
+  gathering_time text NOT NULL DEFAULT '',
+  start_time text NOT NULL,
+  location text NOT NULL,
+  city text NOT NULL DEFAULT '',
+  modality text NOT NULL,
+  distances text NOT NULL,
+  whatsapp text NOT NULL,
+  cover_asset_id uuid REFERENCES site_assets(id),
+  cover_remote_url text NOT NULL DEFAULT '',
+  published boolean NOT NULL DEFAULT false,
+  featured boolean NOT NULL DEFAULT false,
+  artwork_enabled boolean NOT NULL DEFAULT false,
+  story_asset_id uuid REFERENCES site_assets(id),
+  feed_asset_id uuid REFERENCES site_assets(id),
+  version integer NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (start_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  CHECK (gathering_time = '' OR gathering_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  CHECK (whatsapp ~ '^[0-9]{10,15}$')
+);
+CREATE INDEX site_calendar_events_upcoming ON site_calendar_events(published, event_date);

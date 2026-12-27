@@ -13,7 +13,7 @@ export type SiteEntry = {
 };
 export type SiteVisualItem = { title: string; description: string; imageUrl: string; url: string };
 export type InstagramPost = { id: string; caption: string; imageUrl: string; url: string; timestamp: string; author?: string; collaboration?: boolean };
-export type SiteCalendarEvent = { id: string; title: string; eventDate: string; gatheringTime: string; startTime: string; location: string; city: string; modality: string; distances: string; whatsapp: string; coverAssetId: string | null; coverRemoteUrl: string; coverUrl: string; published: boolean; version: number; demo?: boolean };
+export type SiteCalendarEvent = { id: string; title: string; eventDate: string; gatheringTime: string; startTime: string; location: string; city: string; modality: string; distances: string; whatsapp: string; coverAssetId: string | null; coverRemoteUrl: string; coverUrl: string; published: boolean; featured?: boolean; artworkEnabled?: boolean; storyAssetId?: string | null; feedAssetId?: string | null; storyUrl?: string; feedUrl?: string; version: number; demo?: boolean };
 export type SiteData = { calendarEvents?: SiteCalendarEvent[]; settings: SiteSettings; entries: SiteEntry[]; version: number; siteUrl: string; instagram?: { status: "not_configured" | "connected" | "partial" | "error"; posts: InstagramPost[]; includesCollaborations?: boolean } };
 
 export function visualItems(value: string | undefined): SiteVisualItem[] {

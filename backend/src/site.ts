@@ -8,6 +8,7 @@ import { acceptsJson, requestSite } from "./server/config.js";
 import { readCookie } from "./server/cookies.js";
 import { defaultSiteSettings, parseVisualItems, platformFor, previewSettingKeys, publicHttpsUrl } from "./site-model.js";
 import { instagramFeed } from "./instagram.js";
+import { calendarMutation, siteCalendarData } from "./site-calendar.js";
 import { previewEventLink } from "./link-preview.js";
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
     .orderBy(desc(siteEntries.featured), asc(siteEntries.sortOrder), desc(siteEntries.eventDate), asc(siteEntries.id));
   const settings = { ...defaultSiteSettings, ...configuration?.content };
   if (!admin) for (const key of previewSettingKeys) settings[key] = defaultSiteSettings[key];
-  return json({ settings, ...(admin ? { instagram: await instagramFeed() } : {}), version: configuration?.version ?? 0,
+  return json({ settings, ...(admin ? { instagram: await instagramFeed(), calendarEvents: await siteCalendarData() } : {}), version: configuration?.version ?? 0,
     siteUrl: process.env.SITE_URL || "https://alphasetstudio.com.br", entries: rows.map(({ createdAt, ...entry }) => ({ ...entry,
       platform: platformFor(entry.externalUrl), coverUrl: entry.coverAssetId ? `/api/site/imagem?id=${entry.coverAssetId}` : entry.coverRemoteUrl })) });
 }
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
   try { input = JSON.parse(raw); if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error(); }
   catch { return json({ error: "Dados inválidos." }, 400); }
   const db = getDb();
+  if (typeof input.action === "string" && ["calendar-save","calendar-remove","calendar-feature","calendar-artwork"].includes(input.action)) return calendarMutation(input);
   if (input.action === "preview") {
     try { return json(await previewEventLink(input.url)); }
     catch { return json({ error: "Não foi possível buscar a capa. Envie uma imagem manualmente ou confira o link da Banlek/Fotop." }, 422); }
