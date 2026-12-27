@@ -264,6 +264,17 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
       assert.equal((await website.POST(request('site',{action:'settings',version:4,settings:{sportsArtworkUrl:'javascript:alert(1)'}}))).status,400);
       assert.equal((await website.POST(request('site',{action:'asset',image:png},false,''))).status,401);
     });
+    await t.test("gestor salva 15 trabalhos e rejeita excesso sem alterar outras coleções", async () => {
+      const row={title:'Trabalho Alpha',description:'',imageUrl:'https://example.com/video.mp4',url:''};
+      const items=Array.from({length:15},()=>row);
+      const save=(key,rows,version)=>website.POST(request('site',{action:'settings',version,settings:{[key]:JSON.stringify(rows)}}));
+      assert.equal((await save('sportsWorkItems',items,4)).status,200);
+      const stored=await (await website.GET(request('site'))).json();
+      assert.equal(JSON.parse(stored.settings.sportsWorkItems).length,15);
+      assert.equal((await save('sportsWorkItems',[...items,row],5)).status,400);
+      assert.equal((await save('sportsBannerItems',items,5)).status,400);
+      assert.equal((await (await website.GET(publicRequest())).json()).settings.sportsWorkItems,'[]');
+    });
     await t.test("importador só consulta plataformas permitidas e extrai metadados", () => {
       assert.equal(permittedPreviewUrl("https://example.com/"), null);
       assert.equal(permittedPreviewUrl("https://banlek.com.evil.example/"), null);

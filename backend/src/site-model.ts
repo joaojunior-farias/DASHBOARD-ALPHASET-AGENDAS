@@ -15,7 +15,7 @@ export const defaultSiteSettings = {
   sportsHeroTitle: "SEU MOMENTO EM FOCO.",
   sportsHeroDescription: "Da largada à sua conquista, a Alpha Set registra a energia do esporte. Encontre suas fotos e reviva cada instante.",
   sportsWorkTitle: "Grandes momentos. Nosso olhar.",
-  sportsWorkDescription: "Corridas, desafios e conquistas que já passaram pelas nossas lentes. Um pouco do que vivemos junto de quem faz o esporte acontecer.",
+  sportsWorkDescription: "Da preparação à linha de chegada, registramos a energia, a superação e as conquistas de quem vive o esporte.",
   sportsRegistrationUrl: "",
   sportsArtworkUrl: "",
   sportsWhatsapp: "",
@@ -28,11 +28,11 @@ export const defaultSiteSettings = {
 
 export const previewSettingKeys = ["sportsHeroTitle", "sportsHeroDescription", "sportsWorkTitle", "sportsWorkDescription", "sportsRegistrationUrl", "sportsArtworkUrl", "sportsBannerItems", "sportsWorkItems", "sportsInstagramItems", "sportsDemoEvents"] as const;
 export type SiteVisualItem = { title: string; description: string; imageUrl: string; url: string };
-export function parseVisualItems(value: unknown, instagram = false): SiteVisualItem[] | null {
+export function parseVisualItems(value: unknown, instagram = false, maxItems = 12): SiteVisualItem[] | null {
   if (typeof value !== "string" || value.length > 20000) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(value); } catch { return null; }
-  if (!Array.isArray(parsed) || parsed.length > 12) return null;
+  if (!Array.isArray(parsed) || parsed.length > maxItems) return null;
   const result: SiteVisualItem[] = [];
   for (const row of parsed) {
     if (!row || typeof row !== "object" || Array.isArray(row)) return null;

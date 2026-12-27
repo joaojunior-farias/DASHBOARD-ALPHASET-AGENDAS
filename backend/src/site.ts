@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       const value = text(supplied === undefined ? previous[key] : supplied, collections.includes(key) ? 20000 : key === "about" ? 2000 : 800);
       if (value === null) return json({ error: "Confira os campos da apresentação." }, 400);
       if (collections.includes(key)) {
-        const items = parseVisualItems(value, key === "sportsInstagramItems");
+        const items = parseVisualItems(value, key === "sportsInstagramItems", key === "sportsWorkItems" ? 15 : 12);
         if (!items) return json({ error: "Confira os títulos, imagens e links dos itens. No Instagram, use links de publicações ou Reels." }, 400);
         for (const item of items) {
           const match = item.imageUrl.match(/^\/api\/site\/imagem\?id=([a-f0-9-]{36})$/);
