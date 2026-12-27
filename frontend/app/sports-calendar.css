@@ -47,3 +47,6 @@
 @media(prefers-reduced-motion:reduce){.sport-preview *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.sport-access-card:hover{transform:none}}
 
 .sport-contact form{color-scheme:light}.sport-contact label{color:#2c342a}.sport-contact input,.sport-contact select,.sport-contact textarea{color:#1d241e}.sport-menu-button{min-height:44px}.race-featured-controls>button,.sport-carousel-controls>button{min-width:44px;min-height:44px}.race-featured-heading>div:first-child{min-width:0}
+
+.sport-menu-dialog{margin:0 0 0 auto}
+@media(max-width:760px){.sport-floating-actions{position:static;display:flex;flex-direction:row;justify-content:flex-end;padding:0 24px 24px;background:var(--sp-paper)}.sport-floating-actions>a,.sport-floating-actions>button{min-height:44px;min-width:44px}}
