@@ -12,8 +12,8 @@ export type SiteEntry = {
   platform: string; published: boolean; featured: boolean; sortOrder: number; version: number;
 };
 export type SiteVisualItem = { title: string; description: string; imageUrl: string; url: string };
-export type InstagramPost = { id: string; caption: string; imageUrl: string; url: string; timestamp: string };
-export type SiteData = { settings: SiteSettings; entries: SiteEntry[]; version: number; siteUrl: string; instagram?: { status: "not_configured" | "connected" | "error"; posts: InstagramPost[] } };
+export type InstagramPost = { id: string; caption: string; imageUrl: string; url: string; timestamp: string; author?: string; collaboration?: boolean };
+export type SiteData = { settings: SiteSettings; entries: SiteEntry[]; version: number; siteUrl: string; instagram?: { status: "not_configured" | "connected" | "partial" | "error"; posts: InstagramPost[]; includesCollaborations?: boolean } };
 
 export function visualItems(value: string | undefined): SiteVisualItem[] {
   try { const items = JSON.parse(value || "[]"); return Array.isArray(items) ? items : []; } catch { return []; }

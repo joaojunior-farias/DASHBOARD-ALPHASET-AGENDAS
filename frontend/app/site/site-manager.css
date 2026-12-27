@@ -89,7 +89,7 @@
 .site-collection-actions>button:last-child{margin-left:auto}
 .site-instagram-status{background:#fff7ef;border-color:#e9cdb0}
 .site-instagram-status>div{display:flex;align-items:center;gap:10px}.site-instagram-status h2{margin:0}
-.site-connection-dot{width:10px;height:10px;background:#9f774d;border-radius:50%;flex-shrink:0}.site-connection-dot.connected{background:#258247}.site-connection-dot.error{background:#b45132}
+.site-connection-dot{width:10px;height:10px;background:#9f774d;border-radius:50%;flex-shrink:0}.site-connection-dot.connected{background:#258247}.site-connection-dot.error,.site-connection-dot.partial{background:#b45132}
 .site-instagram-status>p{margin-top:13px}.site-instagram-status>a{display:inline-flex;align-items:center;gap:8px;color:#9b4816;font-size:12px;font-weight:700;margin-top:15px}
 @media(max-width:1100px){.site-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
