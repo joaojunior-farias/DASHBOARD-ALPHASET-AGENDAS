@@ -173,6 +173,14 @@ A migração **014_security_boundaries.sql** adiciona sessões revogáveis, limi
 - **Atividades:** a conta master consulta as últimas 100 atividades em **Segurança**. O registro guarda ação, conta, identificador do destino e data, sem senhas, chaves, tokens ou códigos. As requisições de escrita validam a origem exata e o formato JSON.
 - **Navegador:** CSP com nonce por requisição, bloqueio de incorporação em iframe, nosniff, política de referência e HSTS em HTTPS. Os domínios internos continuam sem indexação e sem cache compartilhado.
 
+### Administradores com acesso independente
+
+Em **Usuários → Criar usuário**, a opção **Administrador completo** concede acesso a todas as áreas do dashboard, incluindo gestão de usuários, permissões e Segurança. Também é possível conceder ou retirar essa administração em **Permissões** de uma conta existente. Contas comuns continuam iniciando com Agenda e Clientes; a conta master configurada no servidor permanece protegida contra exclusão pela tela.
+
+Cada conta tem senha, sessões, autenticador e códigos de recuperação próprios. O primeiro login de uma conta nova exige cadastrar seu autenticador e confirmar um código; criar ou promover uma conta não reutiliza o fator da conta master. As alterações de permissão são relidas no servidor e têm efeito sobre sessões existentes.
+
+A migração **015_full_administrators.sql** amplia a lista de permissões aceitas. Ela não promove contas automaticamente, não altera senhas nem autenticadores e preserva os cadastros existentes.
+
 ### Sequência de implantação e retorno
 
 1. **Teste:** use uma branch e um ambiente de homologação com Postgres separado e segredos próprios. Configure as três origens de teste; nunca copie o banco ou os segredos de produção para o teste local.

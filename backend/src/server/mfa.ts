@@ -53,7 +53,8 @@ export async function beginSecondFactor(session: AdminSession, origin: URL) {
   ...(!factor ? { secretCiphertext: encrypt(secret), recoveryHashes: recoveryCodes.map(recoveryHash) } : {}) };
  await getDb().insert(adminChallenges).values({ tokenHash: hashToken(token), subject: session.subject, payload, expiresAt: new Date(Date.now() + 5 * 60 * 1000) })
   .onConflictDoUpdate({ target: adminChallenges.subject, set: { tokenHash: hashToken(token), payload, expiresAt: new Date(Date.now() + 5 * 60 * 1000) } });
- const label = "Alpha Set:" + (session.role === "master" ? masterUsername() : session.subject);
+ const [account] = session.role === "operator" ? await getDb().select({ username: dashboardUsers.usernameKey }).from(dashboardUsers).where(eq(dashboardUsers.id, session.subject)) : [];
+ const label = "Alpha Set:" + (session.role === "master" ? masterUsername() : account?.username ?? session.subject);
  const result = json({ secondFactor: factor ? { stage: "verify" } : { stage: "enroll", secret,
   otpauth: `otpauth://totp/${encodeURIComponent(label)}?secret=${secret}&issuer=Alpha%20Set&algorithm=SHA1&digits=6&period=30`, recoveryCodes } }, 428);
  writeCookie(result, challengeCookie, token, cookieOptions(origin, 300)); return result;

@@ -18,11 +18,11 @@ export async function GET(request: Request) {
   if (requestSite(request.headers)?.kind !== "dashboard") return json({ error: "Página indisponível." }, 404);
   const session = await activeAdminSession(readCookie(request, adminCookie));
   if (!session) return json({ error: "Entre no painel para continuar." }, 401);
-  if (session.role !== "master" && !hasPermission(session, "agenda")) return json({ error: "Sem permissão para a equipe." }, 403);
+  if (!hasPermission(session, "admin") && !hasPermission(session, "agenda")) return json({ error: "Sem permissão para a equipe." }, 403);
   const db = getDb();
   const team = await db.select({ id: photographers.id, name: photographers.name, email: photographers.email,
     mustChangePassword: photographers.mustChangePassword, onlySelectedEvents: photographers.onlySelectedEvents }).from(photographers).orderBy(asc(photographers.name), asc(photographers.email));
-  if (session.role !== "master") return json({ photographers: team.map(({ id, name, email, onlySelectedEvents }) => ({ id, name, email, onlySelectedEvents })) }, 200);
+  if (!hasPermission(session, "admin")) return json({ photographers: team.map(({ id, name, email, onlySelectedEvents }) => ({ id, name, email, onlySelectedEvents })) }, 200);
   const users = await db.select({ id: dashboardUsers.id, name: dashboardUsers.usernameKey,
     mustChangePassword: dashboardUsers.mustChangePassword, permissions: dashboardUsers.permissions }).from(dashboardUsers).orderBy(asc(dashboardUsers.usernameKey));
   return json({ users, photographers: team, resetAvailable: validPassword(process.env.USER_RESET_PASSWORD) }, 200);
@@ -34,7 +34,7 @@ export async function POST(request: Request) {
   if (!acceptsJson(request.headers, site.origin)) return json({ error: "Solicitação inválida." }, 403);
   const session = await activeAdminSession(readCookie(request, adminCookie));
   if (!session) return json({ error: "Entre no painel para continuar." }, 401);
-  if (session.role !== "master") return json({ error: "Somente a conta master pode gerenciar usuários." }, 403);
+  if (!hasPermission(session, "admin")) return json({ error: "Somente administradores completos podem gerenciar usuários." }, 403);
 
   let body: Record<string, unknown>;
   try {
@@ -69,6 +69,7 @@ export async function POST(request: Request) {
       .where(eq(photographers.id, body.id)).returning({ id: photographers.id });
     return account ? json({ ok: true }, 200) : json({ error: "Conta indisponível." }, 404);
   }
+  if (body.fullAdmin !== undefined && typeof body.fullAdmin !== "boolean") return json({ error: "Escolha um perfil de acesso válido." }, 400);
   const username = usernameKey(body.username);
   if (!username) return json({ error: "Use um nome de usuário com 2 a 80 caracteres." }, 400);
   const { password } = body;
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
     return json({ error: "Use uma senha com 12 a 256 caracteres." }, 400);
   }
 
-  if (username === usernameKey(masterUsername()) || !await createDashboardUser(username, password)) {
+  if (username === usernameKey(masterUsername()) || !await createDashboardUser(username, password, body.fullAdmin ? [...modules] : ["agenda", "clients"])) {
     return json({ error: "Já existe uma conta com esse nome de usuário." }, 409);
   }
   return json({ ok: true }, 201);

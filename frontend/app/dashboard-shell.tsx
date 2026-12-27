@@ -69,8 +69,8 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
           </>}
           {allowed("clients") && <Link href="/clientes" aria-current={area === "clients" ? "page" : undefined}><Users size={17} /> Clientes</Link>}
           {allowed("agenda") && <Link href="/calendario?configuracoes=1" aria-current={area === "settings" ? "page" : undefined}><Settings size={17} /> Configurações</Link>}
-          {profile?.role === "master" && <Link href="/seguranca" aria-current={area === "security" ? "page" : undefined}><Shield size={17} /> Segurança</Link>}
-          {profile?.role === "master" && <Link href="/usuarios" aria-current={area === "users" ? "page" : undefined}><Users size={17} /> Usuários</Link>}
+          {allowed("admin") && <Link href="/seguranca" aria-current={area === "security" ? "page" : undefined}><Shield size={17} /> Segurança</Link>}
+          {allowed("admin") && <Link href="/usuarios" aria-current={area === "users" ? "page" : undefined}><Users size={17} /> Usuários</Link>}
         </nav>
       </aside>
       <div className="dashboard-body">{children}</div>

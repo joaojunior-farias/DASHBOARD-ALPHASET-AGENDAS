@@ -76,8 +76,8 @@ export function UsersManager() {
       </>}
     </main>
     {panel && <Dialog close={() => setPanel(null)}>
-      {panel.kind === "invite" ? <InvitePhotographer /> : panel.kind === "create" ? <CreateUserForm save={async (username, password) => {
-        await apiRequest({ username, password }, "/api/usuarios");
+      {panel.kind === "invite" ? <InvitePhotographer /> : panel.kind === "create" ? <CreateUserForm save={async (username, password, fullAdmin) => {
+        await apiRequest({ username, password, fullAdmin }, "/api/usuarios");
         setReload((value) => value + 1);
         setPanel(null);
         setNotice("Usuário cadastrado.");
@@ -97,6 +97,7 @@ function AccountList({ title, entries, resetAvailable, select }: {
     <h2>{title}</h2>
     {entries.length ? <ul className="users-list">{entries.map((entry) => <li key={entry.id}>
       <div><strong>{entry.name}</strong>{entry.email && <small>{entry.email}</small>}
+        {entry.permissions?.includes("admin") && <small>Administrador completo</small>}
         {entry.mustChangePassword && <small>Troca de senha pendente</small>}
         {entry.onlySelectedEvents !== undefined && <small>{entry.onlySelectedEvents ? "Somente eventos selecionados" : "Equipe padrão"}</small>}
       </div>
@@ -146,7 +147,7 @@ function ResetForm({ name, reset }: { name: string; reset: () => Promise<void> }
 
 function PermissionsForm({ account, save }: { account: Operator; save: (permissions: string[]) => Promise<void> }) {
  const { busy, error, submit } = useSubmit();
- return <form onSubmit={e => void submit(e, fields => save(fields.getAll("permissions").map(String)))}><h2 id="dialog-title">Permissões de {account.name}</h2><p className="dialog-subtitle">Escolha quais módulos este operador pode administrar.</p><div className="form-fields">{[["agenda", "Agenda, equipe e calendário"], ["clients", "Clientes"], ["site", "Publicação e edição do site"]].map(([value, label]) => <label key={value} className="audience-toggle"><input type="checkbox" name="permissions" value={value} defaultChecked={account.permissions?.includes(value)} />{label}</label>)}</div>{error && <p className="form-error" role="alert">{error}</p>}<div className="dialog-actions"><button className="button primary" disabled={busy}>Salvar permissões</button></div></form>;
+ return <form onSubmit={e => void submit(e, fields => save(fields.getAll("permissions").map(String)))}><h2 id="dialog-title">Permissões de {account.name}</h2><p className="dialog-subtitle">Escolha quais áreas esta pessoa pode administrar.</p><div className="form-fields">{[["agenda", "Agenda, equipe e calendário"], ["clients", "Clientes"], ["site", "Publicação e edição do site"], ["admin", "Administração completa, incluindo usuários e segurança"]].map(([value, label]) => <label key={value} className="audience-toggle"><input type="checkbox" name="permissions" value={value} defaultChecked={account.permissions?.includes(value)} />{label}</label>)}<p className="dialog-subtitle">Administração completa libera todas as áreas, mesmo que as outras opções estejam desmarcadas.</p></div>{error && <p className="form-error" role="alert">{error}</p>}<div className="dialog-actions"><button className="button primary" disabled={busy}>Salvar permissões</button></div></form>;
 }
 function InvitePhotographer() {
  const { busy, error, submit } = useSubmit(); const [invite, setInvite] = useState("");

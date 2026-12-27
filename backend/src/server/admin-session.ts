@@ -4,11 +4,11 @@ import { getDb } from "../db/index.js";
 import { dashboardSessions, dashboardUsers } from "../db/schema.js";
 export const adminCookie = "alpha_set_admin";
 export const adminSessionSeconds = 8 * 60 * 60;
-export const modules = ["agenda", "clients", "site"] as const;
+export const modules = ["agenda", "clients", "site", "admin"] as const;
 export type Module = typeof modules[number];
 export type AdminSession = { role: "master"; subject: "master" } | { role: "operator"; subject: string; version: number };
 export type ActiveAdmin = AdminSession & { permissions: Module[] };
-export const hasPermission = (session: ActiveAdmin, permission: Module) => session.role === "master" || session.permissions.includes(permission);
+export const hasPermission = (session: ActiveAdmin, permission: Module) => session.role === "master" || session.permissions.includes("admin") || session.permissions.includes(permission);
 export function masterUsername() { return process.env.ADMIN_USERNAME?.trim() || "AlphaSetStudio"; }
 export function usernameKey(input: unknown) {
  if (typeof input !== "string" || input.length > 80) return null;
@@ -49,7 +49,7 @@ export async function activeAdminSession(token: string | undefined): Promise<Act
  if (row.credentialStamp !== credentialStamp(identity)) return null;
  if (identity.role === "master") return { ...identity, permissions: [...modules] };
  const [account] = await getDb().select().from(dashboardUsers).where(and(eq(dashboardUsers.id, row.subject), eq(dashboardUsers.passwordVersion, row.credentialVersion), eq(dashboardUsers.mustChangePassword, false)));
- return account ? { ...identity, permissions: modules.filter(module => account.permissions.includes(module)) } : null;
+ return account ? { ...identity, permissions: account.permissions.includes("admin") ? [...modules] : modules.filter(module => account.permissions.includes(module)) } : null;
 }
 export async function validAdminSession(token: string | undefined, permission?: Module) {
  const session = await activeAdminSession(token);
