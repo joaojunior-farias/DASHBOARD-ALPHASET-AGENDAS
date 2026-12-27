@@ -2,9 +2,9 @@ export type SiteSettings = {
   headline: string; introduction: string; about: string; sportsTitle: string; sportsDescription: string;
   studioTitle: string; studioDescription: string; whatsapp: string; portfolioUrl: string; sportsInstagram: string;
   studioInstagram: string; banlekUrl: string; fotopUrl: string;
-  sportsHeroTitle: string; sportsHeroDescription: string; sportsWorkTitle: string; sportsWorkDescription: string;
-  sportsRegistrationUrl: string; sportsArtworkUrl: string; sportsWhatsapp: string; studioWhatsapp: string;
-  sportsBannerItems: string; sportsWorkItems: string; sportsInstagramItems: string; sportsDemoEvents: string;
+  sportsWorkTitle: string; sportsWorkDescription: string;
+  sportsArtworkUrl: string; sportsWhatsapp: string; studioWhatsapp: string;
+  sportsWorkItems: string; sportsInstagramItems: string; sportsDemoEvents: string;
 };
 export type SiteEntry = {
   id: string; segment: "sports" | "studio"; title: string; eventDate: string; city: string; category: string;
@@ -13,7 +13,8 @@ export type SiteEntry = {
 };
 export type SiteVisualItem = { title: string; description: string; imageUrl: string; url: string };
 export type InstagramPost = { id: string; caption: string; imageUrl: string; url: string; timestamp: string; author?: string; collaboration?: boolean };
-export type SiteData = { settings: SiteSettings; entries: SiteEntry[]; version: number; siteUrl: string; instagram?: { status: "not_configured" | "connected" | "partial" | "error"; posts: InstagramPost[]; includesCollaborations?: boolean } };
+export type SiteCalendarEvent = { id: string; title: string; eventDate: string; gatheringTime: string; startTime: string; location: string; city: string; modality: string; distances: string; whatsapp: string; coverAssetId: string | null; coverRemoteUrl: string; coverUrl: string; published: boolean; version: number; demo?: boolean };
+export type SiteData = { calendarEvents?: SiteCalendarEvent[]; settings: SiteSettings; entries: SiteEntry[]; version: number; siteUrl: string; instagram?: { status: "not_configured" | "connected" | "partial" | "error"; posts: InstagramPost[]; includesCollaborations?: boolean } };
 
 export function visualItems(value: string | undefined): SiteVisualItem[] {
   try { const items = JSON.parse(value || "[]"); return Array.isArray(items) ? items : []; } catch { return []; }

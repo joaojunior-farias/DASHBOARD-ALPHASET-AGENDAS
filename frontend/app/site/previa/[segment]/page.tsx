@@ -5,6 +5,7 @@ import { requestSite } from "@/server/config";
 import { dashboardSession } from "@/server/dashboard-session";
 import { callBackend } from "@/server/backend";
 import { CompanySite } from "@/app/company-site";
+import { sportsToday } from "@/app/sports-calendar-model";
 import { SportsSite } from "@/app/sports-site";
 import type { SiteData } from "@/app/company-model";
 import "@/app/company.css";
@@ -28,6 +29,6 @@ export default async function Page({ params }: { params: Promise<{ segment: stri
       <div><strong>Prévia de {segment === "esporte" ? "Esporte" : "Studio"}</strong><p>Esta é a página em desenvolvimento. Os visitantes veem a tela de site em construção.</p></div>
       <Link href="/site">Voltar ao painel</Link>
     </aside>
-    {segment === "esporte" ? <SportsSite data={preview} /> : <CompanySite section="studio" data={preview} preview />}
+    {segment === "esporte" ? <SportsSite data={preview} today={sportsToday()} /> : <CompanySite section="studio" data={preview} preview />}
   </>;
 }
