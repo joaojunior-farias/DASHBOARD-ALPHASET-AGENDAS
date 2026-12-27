@@ -1,4 +1,13 @@
 .site-manager{max-width:1450px}
+.site-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:35px}
+.site-overview-card{display:flex;flex-direction:column;align-items:flex-start;background:#211b16;color:#fff;text-decoration:none;padding:34px;border:1px solid #493120;border-radius:20px;min-height:270px;transition:transform .2s,box-shadow .2s}
+.site-overview-card>svg{color:#ff9a58;margin-bottom:26px}
+.site-overview-card h2{font-size:26px;letter-spacing:-.8px;margin:0 0 13px}
+.site-overview-card p{font-size:14px;line-height:1.7;color:#d6c5b6;max-width:430px;margin:0 0 27px}
+.site-overview-card>span{display:flex;justify-content:space-between;align-items:center;gap:20px;width:100%;padding-top:20px;margin-top:auto;border-top:1px solid #ffffff25;font-size:13px;font-weight:800}
+.site-overview-studio{background:#fff6ed;color:#2b2118;border-color:#e4cbb3}
+.site-overview-studio p{color:#78624f}.site-overview-studio>span{border-color:#e4cbb3}.site-overview-studio>svg{color:#bd5a1c}
+@media(hover:hover) and (pointer:fine){.site-overview-card:hover{transform:translateY(-4px);box-shadow:0 15px 35px #311d0a15}}
 .site-preview-links{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px;background:#fff4e9;border:1px solid #ead2bb;border-radius:12px;margin-bottom:26px}
 .site-preview-links h2{font-size:18px;margin:0 0 8px}
 .site-preview-links p{font-size:13px;line-height:1.6;color:#6d5744;margin:0;max-width:650px}
@@ -8,7 +17,7 @@
 .site-manager-heading{display:flex;gap:24px;justify-content:space-between;align-items:center;margin:12px 0 28px}
 .site-manager-heading h1{font-size:30px;margin:8px 0}
 .site-manager-heading p,.site-manager-note,.site-settings-form>p{color:#777;font-size:13px;line-height:1.7}
-.site-tabs{display:flex;gap:8px;border-bottom:1px solid #ddd;margin-bottom:26px;padding-bottom:12px}
+.site-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid #ddd;margin-bottom:26px;padding-bottom:12px}
 .site-tabs button{border:0;border-radius:6px;padding:12px 18px;background:#f0eeea;font:inherit;font-size:13px;cursor:pointer}
 .site-tabs .selected{background:#171717;color:white}
 .site-manager-toolbar{display:flex;gap:20px;align-items:center;justify-content:space-between;margin-bottom:14px}
@@ -53,9 +62,40 @@
 .site-entry-form>.button{margin-top:20px}
 .site-entry-form .form-fields{gap:19px}
 .site-entry-form{max-width:100%}
+.site-collections-form{display:flex;flex-direction:column;gap:24px;align-items:stretch}
+.site-collections-form>.button{align-self:flex-start;min-height:44px}
+.site-demo-toggle{display:flex;align-items:flex-start;gap:13px;padding:20px;border:1px solid #e4c9ae;background:#fff7ef;border-radius:12px}
+.site-demo-toggle input{width:18px;height:18px;margin-top:3px;accent-color:#c66020;flex-shrink:0}
+.site-demo-toggle strong{display:block;font-size:14px}.site-demo-toggle small{display:block;font-size:12px;line-height:1.6;color:#7c644f;margin-top:5px}
+.site-collection,.site-instagram-status{padding:26px;border:1px solid #e2dcd3;border-radius:14px;background:white}
+.site-collection>header{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-bottom:24px}
+.site-collection h2,.site-instagram-status h2{font-size:21px;margin:0 0 9px;letter-spacing:-.5px}
+.site-collection>header p,.site-instagram-status p{font-size:13px;line-height:1.7;color:#76695c;margin:0;max-width:750px}
+.site-collection>header>.button{flex-shrink:0}
+.site-collection-empty{padding:24px;border:1px dashed #ddcdbc;border-radius:10px;font-size:13px;line-height:1.7;color:#88705a;background:#fffaf5}
+.site-collection-items{display:flex;flex-direction:column;gap:14px}
+.site-collection-item{border:1px solid #e3dbd2;border-radius:11px;overflow:hidden}
+.site-collection-item>summary{padding:17px 20px;background:#fbf8f3;cursor:pointer;font-size:14px;font-weight:800;overflow-wrap:anywhere}
+.site-collection-fields{display:grid;grid-template-columns:190px 1fr;gap:22px;padding:22px}
+.site-collection-image{display:flex;align-items:center;flex-direction:column;gap:16px;justify-content:flex-start;padding-top:5px}
+.site-collection-image>img{width:100%;height:160px;object-fit:contain;background:#f2ece4;border-radius:9px}
+.site-collection-image>svg{margin:30px;color:#bd7543}
+.site-collection-upload{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:1px solid #cdbba9;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;width:100%}
+.site-collection-upload input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.site-collection-inputs{display:grid;gap:15px}.site-collection-inputs label{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:700}
+.site-collection-inputs input,.site-collection-inputs textarea{min-width:0;width:100%;padding:12px;border:1px solid #d8cdbf;border-radius:8px;font:inherit;color:#282018;background:#fff;font-weight:400}
+.site-collection-inputs textarea{resize:vertical}
+.site-collection-actions{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid #e8e1d8;padding-top:18px}
+.site-collection-actions>button:last-child{margin-left:auto}
+.site-instagram-status{background:#fff7ef;border-color:#e9cdb0}
+.site-instagram-status>div{display:flex;align-items:center;gap:10px}.site-instagram-status h2{margin:0}
+.site-connection-dot{width:10px;height:10px;background:#9f774d;border-radius:50%;flex-shrink:0}.site-connection-dot.connected{background:#258247}.site-connection-dot.error{background:#b45132}
+.site-instagram-status>p{margin-top:13px}.site-instagram-status>a{display:inline-flex;align-items:center;gap:8px;color:#9b4816;font-size:12px;font-weight:700;margin-top:15px}
 @media(max-width:1100px){.site-admin-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:650px){.site-manager-heading{align-items:start;flex-direction:column}
+.site-overview-grid{grid-template-columns:1fr;gap:18px;margin-top:24px}.site-overview-card{padding:27px;min-height:260px}
+.site-collection,.site-instagram-status{padding:20px}.site-collection>header{align-items:flex-start;flex-direction:column}.site-collection-fields{grid-template-columns:1fr;padding:17px}.site-collection-image{max-width:260px;width:100%;margin:auto}.site-collection-actions{grid-column:1}.site-collection-inputs input,.site-collection-inputs textarea{font-size:16px}
 .site-manager-heading h1{font-size:25px}
 .site-manager-toolbar{align-items:stretch;flex-direction:column}
 .site-manager-toolbar label{max-width:none}

@@ -242,6 +242,28 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
       assert.equal((await website.POST(request("site", { action: "settings", version: 1, settings }))).status, 200);
       assert.equal((await (await website.GET(publicRequest())).json()).settings.headline, settings.headline);
     });
+    await t.test("conteúdo da prévia mantém arquivos privados e preserva a outra área", async () => {
+      const upload = await website.POST(request('site', {action:'asset',image:png}));
+      assert.equal(upload.status,201);
+      const {url} = await upload.json();
+      assert.equal((await website.imageGET(request(url.replace('/api/','')))).status,200);
+      assert.equal((await website.imageGET(publicRequest(url.replace('/api/','')))).status,404);
+      const settings={sportsBannerItems:JSON.stringify([{title:'Banner privado',description:'',imageUrl:url,url:''}]),sportsRegistrationUrl:'https://example.com/inscricoes',sportsArtworkUrl:'https://example.com/arte'};
+      assert.equal((await website.POST(request('site',{action:'settings',version:2,settings}))).status,200);
+      assert.equal((await website.POST(request('site',{action:'settings',version:2,settings}))).status,409);
+      assert.equal((await website.POST(request('site',{action:'settings',version:3,settings:{studioTitle:'Studio atualizado'}}))).status,200);
+      const admin=await (await website.GET(request('site'))).json();
+      assert.equal(admin.settings.sportsRegistrationUrl,settings.sportsRegistrationUrl);
+      assert.equal(admin.settings.studioTitle,'Studio atualizado');
+      const published=await (await website.GET(publicRequest())).json();
+      assert.equal(published.settings.sportsBannerItems,'[]');
+      assert.equal(published.settings.sportsRegistrationUrl,'');
+      assert.equal(published.instagram,undefined);
+      const missing=JSON.stringify([{title:'Inválido',imageUrl:'/api/site/imagem?id='+randomUUID()}]);
+      assert.equal((await website.POST(request('site',{action:'settings',version:4,settings:{sportsBannerItems:missing}}))).status,400);
+      assert.equal((await website.POST(request('site',{action:'settings',version:4,settings:{sportsArtworkUrl:'javascript:alert(1)'}}))).status,400);
+      assert.equal((await website.POST(request('site',{action:'asset',image:png},false,''))).status,401);
+    });
     await t.test("importador só consulta plataformas permitidas e extrai metadados", () => {
       assert.equal(permittedPreviewUrl("https://example.com/"), null);
       assert.equal(permittedPreviewUrl("https://banlek.com.evil.example/"), null);

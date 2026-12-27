@@ -12,7 +12,44 @@ export const defaultSiteSettings = {
   studioInstagram: "https://www.instagram.com/alphasetstudio_oficial/",
   banlekUrl: "https://esporte.alphasetstudio.com.br/",
   fotopUrl: "https://alphaset.fotop.com/",
+  sportsHeroTitle: "SEU MOMENTO EM FOCO.",
+  sportsHeroDescription: "Da largada à sua conquista, a Alpha Set registra a energia do esporte. Encontre suas fotos e reviva cada instante.",
+  sportsWorkTitle: "Grandes momentos. Nosso olhar.",
+  sportsWorkDescription: "Corridas, desafios e conquistas que já passaram pelas nossas lentes. Um pouco do que vivemos junto de quem faz o esporte acontecer.",
+  sportsRegistrationUrl: "",
+  sportsArtworkUrl: "",
+  sportsWhatsapp: "",
+  studioWhatsapp: "",
+  sportsBannerItems: "[]",
+  sportsWorkItems: "[]",
+  sportsInstagramItems: "[]",
+  sportsDemoEvents: "true",
 };
+
+export const previewSettingKeys = ["sportsHeroTitle", "sportsHeroDescription", "sportsWorkTitle", "sportsWorkDescription", "sportsRegistrationUrl", "sportsArtworkUrl", "sportsBannerItems", "sportsWorkItems", "sportsInstagramItems", "sportsDemoEvents"] as const;
+export type SiteVisualItem = { title: string; description: string; imageUrl: string; url: string };
+export function parseVisualItems(value: unknown, instagram = false): SiteVisualItem[] | null {
+  if (typeof value !== "string" || value.length > 20000) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(value); } catch { return null; }
+  if (!Array.isArray(parsed) || parsed.length > 12) return null;
+  const result: SiteVisualItem[] = [];
+  for (const row of parsed) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+    const fields: Record<string, string> = {};
+    for (const [key, max] of [["title", 140], ["description", 800], ["imageUrl", 2048], ["url", 2048]] as const) {
+      const input = row[key] ?? "";
+      if (typeof input !== "string" || input.length > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(input)) return null;
+      fields[key] = input.trim();
+    }
+    if (!fields.title || !fields.imageUrl) return null;
+    if (!publicHttpsUrl(fields.imageUrl) && !/^\/api\/site\/imagem\?id=[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(fields.imageUrl) && fields.imageUrl !== "/capa-corrida.jpg") return null;
+    if (fields.url && !publicHttpsUrl(fields.url)) return null;
+    if (instagram && (!fields.url || !/^https:\/\/(www\.)?instagram\.com\/(p|reel|reels)\//i.test(fields.url))) return null;
+    result.push(fields as SiteVisualItem);
+  }
+  return result;
+}
 
 export function publicHttpsUrl(value: unknown) {
   if (typeof value !== "string" || value.length > 2048) return null;

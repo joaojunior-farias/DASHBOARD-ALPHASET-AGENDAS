@@ -14,7 +14,7 @@
     "db:local": "node --env-file-if-exists=.env scripts/postgres-local.mjs",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test tests/event-lifecycle.test.mjs"
+    "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",

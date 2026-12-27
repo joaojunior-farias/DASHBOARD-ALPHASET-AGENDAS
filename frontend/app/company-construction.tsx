@@ -7,7 +7,7 @@ import "./company-construction.css";
 
 export function CompanyConstruction({ settings, section }: { settings: SiteSettings; section: "sports" | "studio" }) {
   const sports = section === "sports";
-  const whatsapp = new URL(`https://wa.me/${settings.whatsapp}`);
+  const whatsapp = new URL(`https://wa.me/${(sports ? settings.sportsWhatsapp : settings.studioWhatsapp) || settings.whatsapp}`);
   whatsapp.searchParams.set("text", sports
     ? "Olá! Vim pelo site e gostaria de falar com a Alpha Set Esporte."
     : "Olá! Vim pelo site e gostaria de falar com a Alpha Set Studio.");

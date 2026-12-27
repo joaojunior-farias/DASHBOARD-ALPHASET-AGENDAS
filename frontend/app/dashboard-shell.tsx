@@ -1,13 +1,13 @@
 "use client";
 
-import { Shield, Globe, Archive, CalendarDays, History, Link2, Menu, Plus, Settings, Users } from "lucide-react";
+import { Shield, Globe, Camera, Clapperboard, Archive, CalendarDays, History, Link2, Menu, Plus, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest, Dialog, LogoutButton, TeamMark, useSubmit } from "./agenda-ui";
 
 type WorkStatus = { id: string; name: string; code?: string | null; color: string | null };
 type Profile = { name: string; avatar: string | null; role: "master" | "operator"; permissions: string[]; statuses: WorkStatus[] };
-type Area = "security" | "site" | "team" | "closed" | "completed" | "calendar" | "settings" | "users" | "clients";
+type Area = "security" | "site" | "site-sports" | "site-studio" | "team" | "closed" | "completed" | "calendar" | "settings" | "users" | "clients";
 
 export function DashboardShell({ area, statusId, statuses, createCard, showAgendaLink, children }: {
   area: Area; statusId?: string; statuses?: WorkStatus[]; createCard?: () => void; showAgendaLink?: () => void; children: React.ReactNode;
@@ -55,8 +55,10 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
             : <Link href="/?link=1"><Link2 size={17} /> Link da agenda</Link>}
 
           </>}
-          {allowed("site") && <><h2>Site e portfólio</h2>
-          <Link href="/site" aria-current={area === "site" ? "page" : undefined}><Globe size={17} /> Site da Alpha Set</Link>
+          {allowed("site") && <><h2>Gestor do site</h2>
+          <Link href="/site" aria-current={area === "site" ? "page" : undefined}><Globe size={17} /> Prévias do site</Link>
+          <Link href="/site/esporte" aria-current={area === "site-sports" ? "page" : undefined}><Camera size={17} /> Gestão do Esporte</Link>
+          <Link href="/site/studio" aria-current={area === "site-studio" ? "page" : undefined}><Clapperboard size={17} /> Gestão do Studio</Link>
           </>}
           {allowed("agenda") && <><h2>Gestão de trabalho</h2>
           <Link href="/calendario" aria-current={area === "calendar" && !statusId ? "page" : undefined}><CalendarDays size={17} /> Calendário</Link>

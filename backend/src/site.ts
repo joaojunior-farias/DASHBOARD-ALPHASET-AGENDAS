@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./db/index.js";
 import { siteAssets, siteConfiguration, siteEntries } from "./db/schema.js";
 import { uuidPattern } from "./agenda-model.js";
 import { adminCookie, validAdminSession } from "./server/admin-session.js";
 import { acceptsJson, requestSite } from "./server/config.js";
 import { readCookie } from "./server/cookies.js";
-import { defaultSiteSettings, platformFor, publicHttpsUrl } from "./site-model.js";
+import { defaultSiteSettings, parseVisualItems, platformFor, previewSettingKeys, publicHttpsUrl } from "./site-model.js";
+import { instagramFeed } from "./instagram.js";
 import { previewEventLink } from "./link-preview.js";
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -20,7 +21,9 @@ export async function GET(request: Request) {
   const [configuration] = await db.select().from(siteConfiguration).where(eq(siteConfiguration.id, "main"));
   const rows = await db.select().from(siteEntries).where(admin ? undefined : eq(siteEntries.published, true))
     .orderBy(desc(siteEntries.featured), asc(siteEntries.sortOrder), desc(siteEntries.eventDate), asc(siteEntries.id));
-  return json({ settings: { ...defaultSiteSettings, ...configuration?.content }, version: configuration?.version ?? 0,
+  const settings = { ...defaultSiteSettings, ...configuration?.content };
+  if (!admin) for (const key of previewSettingKeys) settings[key] = defaultSiteSettings[key];
+  return json({ settings, ...(admin ? { instagram: await instagramFeed() } : {}), version: configuration?.version ?? 0,
     siteUrl: process.env.SITE_URL || "https://alphasetstudio.com.br", entries: rows.map(({ createdAt, ...entry }) => ({ ...entry,
       platform: platformFor(entry.externalUrl), coverUrl: entry.coverAssetId ? `/api/site/imagem?id=${entry.coverAssetId}` : entry.coverRemoteUrl })) });
 }
@@ -39,14 +42,48 @@ export async function POST(request: Request) {
     try { return json(await previewEventLink(input.url)); }
     catch { return json({ error: "Não foi possível buscar a capa. Envie uma imagem manualmente ou confira o link da Banlek/Fotop." }, 422); }
   }
+  if (input.action === "asset") {
+    const asset = decodeImage(input.image);
+    if (!asset) return json({ error: "Envie uma imagem JPG, PNG ou WebP válida de até 2 MB após otimização." }, 400);
+    await db.insert(siteAssets).values(asset);
+    return json({ url: `/api/site/imagem?id=${asset.id}` }, 201);
+  }
   if (input.action === "settings") {
     if (!Number.isInteger(input.version) || Number(input.version) < 0 || !input.settings || typeof input.settings !== "object") return json({ error: "Recarregue as configurações." }, 400);
+    const [stored] = await db.select().from(siteConfiguration).where(eq(siteConfiguration.id, "main"));
+    const previous: Record<string, string> = { ...defaultSiteSettings, ...stored?.content };
     const settings: Record<string, string> = {};
+    const collections = ["sportsBannerItems", "sportsWorkItems", "sportsInstagramItems"];
+    const optionalLinks = ["sportsRegistrationUrl", "sportsArtworkUrl"];
+    const optionalPhones = ["sportsWhatsapp", "studioWhatsapp"];
+    const assetIds = new Set<string>();
     for (const key of Object.keys(defaultSiteSettings)) {
-      const value = text((input.settings as Record<string, unknown>)[key], key === "about" ? 2000 : 800);
-      if (!value || (key.endsWith("Url") || key.endsWith("Instagram")) && !publicHttpsUrl(value)
+      const supplied = (input.settings as Record<string, unknown>)[key];
+      const value = text(supplied === undefined ? previous[key] : supplied, collections.includes(key) ? 20000 : key === "about" ? 2000 : 800);
+      if (value === null) return json({ error: "Confira os campos da apresentação." }, 400);
+      if (collections.includes(key)) {
+        const items = parseVisualItems(value, key === "sportsInstagramItems");
+        if (!items) return json({ error: "Confira os títulos, imagens e links dos itens. No Instagram, use links de publicações ou Reels." }, 400);
+        for (const item of items) {
+          const match = item.imageUrl.match(/^\/api\/site\/imagem\?id=([a-f0-9-]{36})$/);
+          if (match) assetIds.add(match[1]);
+        }
+        settings[key] = JSON.stringify(items);
+        continue;
+      }
+      if (key === "sportsDemoEvents") {
+        if (value !== "true" && value !== "false") return json({ error: "Escolha se deseja mostrar exemplos na prévia." }, 400);
+      } else if (optionalLinks.includes(key)) {
+        if (value && !publicHttpsUrl(value)) return json({ error: "Use links HTTPS válidos." }, 400);
+      } else if (optionalPhones.includes(key)) {
+        if (value && !/^\d{10,15}$/.test(value)) return json({ error: "Informe o WhatsApp com DDI e DDD, somente números." }, 400);
+      } else if (!value || (key.endsWith("Url") || key.endsWith("Instagram")) && !publicHttpsUrl(value)
         || key === "whatsapp" && !/^\d{10,15}$/.test(value)) return json({ error: "Confira os textos, links HTTPS e WhatsApp com DDI e DDD." }, 400);
       settings[key] = value;
+    }
+    if (assetIds.size) {
+      const assets = await db.select({ id: siteAssets.id }).from(siteAssets).where(inArray(siteAssets.id, [...assetIds]));
+      if (assets.length !== assetIds.size) return json({ error: "Uma imagem está indisponível. Envie novamente." }, 400);
     }
     const saved = input.version === 0
       ? await db.insert(siteConfiguration).values({ id: "main", content: settings }).onConflictDoNothing().returning()
@@ -71,14 +108,8 @@ export async function POST(request: Request) {
   if (coverRemoteUrl === null || assetId === undefined || !Number.isInteger(input.sortOrder) || Math.abs(Number(input.sortOrder)) > 10000) return json({ error: "Confira a capa e a ordem de exibição." }, 400);
   let image: { id: string; mime: string; content: Buffer } | undefined;
   if (input.image !== undefined) {
-    const match = typeof input.image === "string" && input.image.match(/^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/);
-    if (!match) return json({ error: "Envie uma capa JPG, PNG ou WebP." }, 400);
-    const content = Buffer.from(match[2], "base64"), mime = "image/" + match[1];
-    const valid = mime === "image/jpeg" ? content.subarray(0, 3).equals(Buffer.from([255,216,255]))
-      : mime === "image/png" ? content.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
-      : content.subarray(0,4).toString() === "RIFF" && content.subarray(8,12).toString() === "WEBP";
-    if (!valid || content.length < 12 || content.length > 2097152) return json({ error: "Envie uma imagem válida de até 2 MB após otimização." }, 400);
-    image = { id: randomUUID(), mime, content };
+    image = decodeImage(input.image) ?? undefined;
+    if (!image) return json({ error: "Envie uma imagem válida de até 2 MB após otimização." }, 400);
   }
   if (assetId && !(await db.select({ id: siteAssets.id }).from(siteAssets).where(eq(siteAssets.id, assetId))).length) return json({ error: "Capa indisponível. Envie novamente." }, 400);
   return db.transaction(async tx => {
@@ -101,4 +132,14 @@ export async function imageGET(request: Request) {
   if (!admin && !(await getDb().select({ id: siteEntries.id }).from(siteEntries).where(and(eq(siteEntries.coverAssetId, id), eq(siteEntries.published, true))).limit(1)).length) return new Response(null, { status: 404 });
   const [asset] = await getDb().select().from(siteAssets).where(eq(siteAssets.id, id));
   return asset ? new Response(new Uint8Array(asset.content), { headers: { "Content-Type": asset.mime, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } }) : new Response(null, { status: 404 });
+}
+
+function decodeImage(value: unknown): { id: string; mime: string; content: Buffer } | null {
+  const match = typeof value === "string" && value.match(/^data:image\/(webp|jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match) return null;
+  const content = Buffer.from(match[2], "base64"), mime = "image/" + match[1];
+  const valid = mime === "image/jpeg" ? content.subarray(0, 3).equals(Buffer.from([255,216,255]))
+    : mime === "image/png" ? content.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+    : content.subarray(0,4).toString() === "RIFF" && content.subarray(8,12).toString() === "WEBP";
+  return valid && content.length >= 12 && content.length <= 2097152 ? { id: randomUUID(), mime, content } : null;
 }
