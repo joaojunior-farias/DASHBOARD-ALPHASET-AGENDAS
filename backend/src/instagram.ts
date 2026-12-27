@@ -19,12 +19,14 @@ export function instagramPosts(value: unknown): InstagramPost[] {
 export async function instagramFeed(fetcher: typeof fetch = fetch): Promise<InstagramFeed> {
   const token = process.env.INSTAGRAM_ACCESS_TOKEN, account = process.env.INSTAGRAM_ACCOUNT_ID;
   const version = process.env.INSTAGRAM_API_VERSION || "v27.0";
+  const mode = process.env.INSTAGRAM_LOGIN_MODE || "unified";
   if (!token || !account) return { status: "not_configured", posts: [] };
-  if (!/^\d{3,40}$/.test(account) || !/^v\d{1,2}\.0$/.test(version)) return { status: "error", posts: [] };
-  const key = `${account}:${version}:${token}`;
+  if (!/^\d{3,40}$/.test(account) || !/^v\d{1,2}\.0$/.test(version) || !["unified", "instagram"].includes(mode)) return { status: "error", posts: [] };
+  const origin = mode === "unified" ? "https://graph.facebook.com" : "https://graph.instagram.com";
+  const key = `${mode}:${account}:${version}:${token}`;
   if (cache?.key === key && cache.until > Date.now()) return cache.feed;
   try {
-    const url = new URL(`https://graph.instagram.com/${version}/${account}/media`);
+    const url = new URL(`${origin}/${version}/${account}/media`);
     url.searchParams.set("fields", "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp");
     url.searchParams.set("limit", "12");
     const response = await fetcher(url, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000), redirect: "error" });

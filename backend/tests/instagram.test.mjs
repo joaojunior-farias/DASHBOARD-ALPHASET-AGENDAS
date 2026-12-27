@@ -24,12 +24,14 @@ test('Instagram seleciona imagens e thumbnails válidas, em ordem recente', () =
 test('conexão do Instagram mantém credenciais no servidor e trata falhas', async () => {
   const previous = {...process.env};
   try {
+    delete process.env.INSTAGRAM_LOGIN_MODE;
     delete process.env.INSTAGRAM_ACCESS_TOKEN; delete process.env.INSTAGRAM_ACCOUNT_ID;
     assert.equal((await instagramFeed()).status,'not_configured');
     process.env.INSTAGRAM_ACCESS_TOKEN='token-de-teste'; process.env.INSTAGRAM_ACCOUNT_ID='123456';
     let calls = 0;
     const fetcher = async (url, options) => {
-      calls++; assert.equal(url.origin,'https://graph.instagram.com');
+      calls++; assert.equal(url.origin,'https://graph.facebook.com');
+      assert.equal(url.pathname,'/v27.0/123456/media');
       assert.equal(url.searchParams.has('access_token'),false);
       assert.equal(options.headers.Authorization,'Bearer token-de-teste');
       return Response.json({data:[]});
@@ -38,12 +40,24 @@ test('conexão do Instagram mantém credenciais no servidor e trata falhas', asy
     assert.equal(feed.status,'connected');
     assert.equal(JSON.stringify(feed).includes('token-de-teste'),false);
     await instagramFeed(fetcher); assert.equal(calls,1);
+    process.env.INSTAGRAM_LOGIN_MODE='instagram';
+    let legacyCalls=0;
+    assert.equal((await instagramFeed(async (url,options)=>{
+      legacyCalls++; assert.equal(url.origin,'https://graph.instagram.com');
+      assert.equal(options.headers.Authorization,'Bearer token-de-teste');
+      return Response.json({data:[]});
+    })).status,'connected');
+    assert.equal(legacyCalls,1);
+    process.env.INSTAGRAM_LOGIN_MODE='https://outro.example';
+    assert.equal((await instagramFeed(fetcher)).status,'error');
+    assert.equal(calls,1);
+    process.env.INSTAGRAM_LOGIN_MODE='unified';
     process.env.INSTAGRAM_ACCESS_TOKEN='outro-token-de-teste';
     assert.equal((await instagramFeed(async()=>{throw new Error('failure')})).status,'error');
     process.env.INSTAGRAM_ACCOUNT_ID='../../bad';
     assert.equal((await instagramFeed(fetcher)).status,'error');
   } finally {
-    for(const key of ['INSTAGRAM_ACCESS_TOKEN','INSTAGRAM_ACCOUNT_ID','INSTAGRAM_API_VERSION']) {
+    for(const key of ['INSTAGRAM_ACCESS_TOKEN','INSTAGRAM_ACCOUNT_ID','INSTAGRAM_API_VERSION','INSTAGRAM_LOGIN_MODE']) {
       if(previous[key]===undefined) delete process.env[key]; else process.env[key]=previous[key];
     }
   }
