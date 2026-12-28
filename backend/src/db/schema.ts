@@ -13,6 +13,7 @@ export const siteEntries = pgTable("site_entries", {
   city: text("city").notNull().default(""), category: text("category").notNull().default(""),
   externalUrl: text("external_url").notNull(), coverAssetId: uuid("cover_asset_id").references(() => siteAssets.id),
   coverRemoteUrl: text("cover_remote_url").notNull().default(""), published: boolean("published").notNull().default(false),
+  availability: text("availability").$type<"available"|"pending"|"unknown">().notNull().default("unknown"), availableAt: timestamp("available_at", {withTimezone:true}),
   featured: boolean("featured").notNull().default(false), sortOrder: integer("sort_order").notNull().default(0),
   version: integer("version").notNull().default(1), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -9,7 +9,7 @@ export type SiteSettings = {
 export type SiteEntry = {
   id: string; segment: "sports" | "studio"; title: string; eventDate: string; city: string; category: string;
   externalUrl: string; coverUrl: string; coverAssetId: string | null; coverRemoteUrl: string;
-  platform: string; published: boolean; featured: boolean; sortOrder: number; version: number;
+  platform: string; published: boolean; featured: boolean; sortOrder: number; version: number; availability?: "available" | "pending" | "unknown"; availableAt?: string | null;
 };
 export type SiteVisualItem = { title: string; description: string; imageUrl: string; url: string };
 export type InstagramPost = { id: string; caption: string; imageUrl: string; url: string; timestamp: string; author?: string; collaboration?: boolean };

@@ -8,7 +8,7 @@ export function sportsEvents(entries: SiteEntry[], includeExamples: boolean): Sp
     city: "Barcarena • PA", category: index % 3 === 0 ? "Corrida de rua" : "Cobertura esportiva", externalUrl: "", coverUrl: "",
     coverAssetId: null, coverRemoteUrl: "", platform: "Alpha Set", published: true, featured: false, sortOrder: index, version: 1, demo: true,
   })) : [];
-  return [...real, ...examples];
+  return [...real].sort((a,b)=>(b.eventDate||"").localeCompare(a.eventDate||"")||(a.title||"").localeCompare(b.title||"")||a.id.localeCompare(b.id)).concat(examples);
 }
 export const normalizeSearch = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 export function contactWhatsapp(phone: string, name: string, subject: string, message: string) {
@@ -19,3 +19,7 @@ export function contactWhatsapp(phone: string, name: string, subject: string, me
 export function instagramHandle(url: string) {
   try { return "@" + (new URL(url).pathname.split("/").filter(Boolean)[0] || "alphaset_oficial"); } catch { return "@alphaset_oficial"; }
 }
+
+export function albumKey(value:string){try{const u=new URL(value);const platform=/(^|\.)fotop\.com(\.br)?$/.test(u.hostname)?'fotop':/(^|\.)banlek\.com(\.br)?$/.test(u.hostname)||u.hostname==='esporte.alphasetstudio.com.br'?'banlek':'';const id=platform==='banlek'?u.pathname.match(/^\/album\/([a-z0-9]+)(?:-|\/|$)/i)?.[1]:u.pathname.match(/\/(?:e|id)\/(\d+)(?:\/|$)/)?.[1];return platform&&id?platform+':'+id.toLowerCase():u.origin+u.pathname.replace(/\/$/,'')}catch{return value}}
+export function matchesAlbum(entry:SportsEntry,query:string,date:string){const iso=entry.eventDate||'',br=iso.split('-').reverse().join('/');return (!date||iso===date)&&normalizeSearch([entry.title,entry.city,entry.category,iso,br,br.slice(0,5)].join(' ')).includes(normalizeSearch(query.trim()))}
+export function releaseCountdown(value:string|null|undefined,now:number){if(!value)return '';const remaining=Math.ceil((Date.parse(value)-now)/1000);if(!Number.isFinite(remaining)||remaining<=0)return '';const days=Math.floor(remaining/86400),hours=Math.floor(remaining%86400/3600),minutes=Math.floor(remaining%3600/60),seconds=remaining%60;return `${days?days+'d ':''}${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`}

@@ -61,7 +61,7 @@ const server = serve({
       const auditInput = actor ? await request.clone().json().catch(() => null) : null;
       const response = await handle(request);
       if (actor && response.ok) {
-        const known = ["calendar-save","calendar-remove","calendar-feature","calendar-artwork","create","update","save","settings","remove","publish","unpublish","close","audience","assign","selection","review","reply","reset","visibility","invite","permissions","sair"];
+        const known = ["catalog-save","calendar-save","calendar-remove","calendar-feature","calendar-artwork","create","update","save","settings","remove","publish","unpublish","close","audience","assign","selection","review","reply","reset","visibility","invite","permissions","sair"];
         const action = typeof auditInput?.action === "string" && known.includes(auditInput.action) ? auditInput.action : "post";
         const target = auditInput?.id ?? auditInput?.eventId;
         await audit(path + ":" + action, actor.subject, typeof target === "string" && /^[a-f0-9-]{36}$/.test(target) ? target : "");

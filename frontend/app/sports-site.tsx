@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowUp, ArrowUpRight, Camera, Check, ChevronLeft, ChevronRight, CalendarDays, Image as ImageIcon, Menu, MessageCircle, Moon, Search, Sun, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, Camera, Check, ChevronLeft, ChevronRight, CalendarDays, Clock3, Image as ImageIcon, Menu, MessageCircle, Moon, Search, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { InstagramPost, SiteData, SiteVisualItem } from "./company-model";
 import { visualItems } from "./company-model";
-import { contactWhatsapp, instagramHandle, normalizeSearch, sportsEvents } from "./sports-model";
+import { contactWhatsapp, instagramHandle, matchesAlbum, releaseCountdown, sportsEvents } from "./sports-model";
 import type { SportsEntry } from "./sports-model";
 import { SportsArtwork } from "./sports-artwork";
 import { FeaturedRaces, RaceCalendar, calendarUrl } from "./sports-calendar";
@@ -29,6 +29,13 @@ function SafeImage({ src, alt, className, eager = false }: { src: string; alt: s
     : <img className={className} src={src} alt={alt} loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
 }
 
+function AlbumRelease({entry}:{entry:SportsEntry}) {
+  const [now,setNow]=useState<number|null>(null);
+  useEffect(()=>{if(entry.availability!=="pending"||!entry.availableAt)return;setNow(Date.now());const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer)},[entry.availability,entry.availableAt]);
+  const countdown=now===null?"":releaseCountdown(entry.availableAt,now);
+  return <><div className="sport-album-meta"><time dateTime={entry.eventDate}>{entry.eventDate.split("-").reverse().join("/")}</time>{!entry.demo&&entry.availability==="available"&&<span className="sport-album-status available">Publicado</span>}{!entry.demo&&entry.availability==="pending"&&<span className="sport-album-status pending" title="Aguardando publicação na plataforma"><Clock3 size={12}/>Aguardando</span>}</div>{entry.availability==="pending"&&entry.availableAt&&<p className="sport-album-countdown">{countdown?<>Liberação prevista em <strong>{countdown}</strong></>:"Liberação a confirmar na plataforma"}</p>}</>;
+}
+
 function SportsEventCard({ entry, handle, index, example }: { entry: SportsEntry; handle: string; index: number; example: () => void }) {
   const cover = <div className={`sport-event-cover sport-poster-${index % 6}`}>
     {entry.demo ? <><SafeImage src="/capa-corrida.jpg" alt="" /><div className="sport-demo-poster"><strong>FOTOS<br />LIBERADAS</strong><b>{entry.title}</b><small>PRÉVIA DE EVENTO</small></div></>
@@ -37,9 +44,9 @@ function SportsEventCard({ entry, handle, index, example }: { entry: SportsEntry
   </div>;
   return <article className="sport-event-card" data-reveal>
     {entry.demo ? <button className="sport-event-image" onClick={example} aria-label={`Ver exemplo de ${entry.title}`}>{cover}</button>
-      : <a className="sport-event-image" href={entry.externalUrl} target="_blank" rel="noopener noreferrer" aria-label={`Ver fotos de ${entry.title}`}>{cover}</a>}
-    <div className="sport-event-body"><time dateTime={entry.eventDate}>{entry.eventDate.split("-").reverse().join("/")}</time><h3>{entry.title}</h3><p>{handle}</p>
-      <div className="sport-event-bottom">{entry.demo ? <button onClick={example}><span>Veja suas fotos aqui</span> <ArrowUpRight size={18} aria-hidden="true" /></button> : <a href={entry.externalUrl} target="_blank" rel="noopener noreferrer"><span>Veja suas fotos aqui</span> <ArrowUpRight size={18} aria-hidden="true" /></a>}</div>
+      : entry.availability === "pending" ? <div className="sport-event-image">{cover}</div> : <a className="sport-event-image" href={entry.externalUrl} target="_blank" rel="noopener noreferrer" aria-label={`Ver fotos de ${entry.title}`}>{cover}</a>}
+    <div className="sport-event-body"><AlbumRelease entry={entry}/><h3>{entry.title}</h3><p>{handle}</p>
+      <div className="sport-event-bottom">{entry.availability === "pending" ? <span className="sport-awaiting"><Clock3 size={15}/>Aguardando publicação</span> : entry.demo ? <button onClick={example}><span>Veja suas fotos aqui</span> <ArrowUpRight size={18} aria-hidden="true" /></button> : <a href={entry.externalUrl} target="_blank" rel="noopener noreferrer"><span>Veja suas fotos aqui</span> <ArrowUpRight size={18} aria-hidden="true" /></a>}</div>
     </div>
   </article>;
 }
@@ -47,6 +54,7 @@ function SportsEventCard({ entry, handle, index, example }: { entry: SportsEntry
 export function SportsSite({ data, today, page = "home" }: { data: SiteData; today: string; page?: "home" | "calendar" | "artwork" }) {
   const s = data.settings, handle = instagramHandle(s.sportsInstagram);
   const [dark, setDark] = useState(false), [drawer, setDrawer] = useState(false), [reduceMotion, setReduceMotion] = useState(false);
+  const [eventDate,setEventDate]=useState("");
   const [query, setQuery] = useState(""), [visible, setVisible] = useState(6), [instagramPage, setInstagramPage] = useState(0);
   const [notice, setNotice] = useState(""), [subject, setSubject] = useState("");
   const root = useRef<HTMLDivElement>(null);
@@ -57,7 +65,7 @@ export function SportsSite({ data, today, page = "home" }: { data: SiteData; tod
   const manualPosts = visualItems(s.sportsInstagramItems).map((item, index) => ({ id: `manual-${index}`, caption: item.description || item.title, imageUrl: item.imageUrl, url: item.url, timestamp: "" }));
   const posts: InstagramPost[] = data.instagram?.posts.length ? data.instagram.posts : manualPosts.length ? manualPosts : samplePosts;
   const illustration = !data.instagram?.posts.length && !manualPosts.length;
-  const events = sportsEvents(data.entries, s.sportsDemoEvents !== "false").filter(entry => normalizeSearch(entry.title + " " + entry.city + " " + entry.category).includes(normalizeSearch(query)));
+  const events = sportsEvents(data.entries, s.sportsDemoEvents !== "false").filter(entry => matchesAlbum(entry,query,eventDate));
   const publishedCalendar = (data.calendarEvents || []).filter(event => event.published);
   const calendarEvents = data.calendarEvents === undefined ? calendarExamples(today) : publishedCalendar;
   const homeUrl = "/site/previa/esporte";
@@ -111,9 +119,9 @@ export function SportsSite({ data, today, page = "home" }: { data: SiteData; tod
       <FeaturedRaces events={calendarEvents} today={today} phone={phone}/>
       <section className="sport-access" aria-labelledby="sport-access-title"><div className="sport-access-heading" data-reveal><h2 id="sport-access-title">O que você <em>procura?</em></h2></div><div className="sport-access-grid"><a href="#fotos" className="sport-access-card photos" data-reveal><Camera size={27}/><span><strong>Suas fotos</strong><small>Encontre seus registros</small></span><ArrowUpRight size={22}/></a><Link href={calendarUrl} className="sport-access-card calendar" data-reveal><CalendarDays size={27}/><span><strong>Calendário de eventos</strong><small>Planeje sua próxima largada</small></span><ArrowUpRight size={22}/></Link><Link href="/site/previa/esporte/eu-vou" className="sport-access-card artwork" data-reveal><ImageIcon size={27}/><span><strong>Arte Eu Vou</strong><small>Seu próximo desafio em uma arte</small></span><ArrowUpRight size={22}/></Link><a href="#contato" className="sport-access-card contact" data-reveal><MessageCircle size={27}/><span><strong>Fale conosco</strong><small>Converse com a Alpha Set</small></span><ArrowUpRight size={22}/></a></div></section>
 
-      <section className="sport-events" id="fotos" aria-labelledby="sport-events-title"><div className="sport-section-top" data-reveal><div><span className="sport-section-label">SUA PROVA EM IMAGENS</span><h2 id="sport-events-title">Encontre <em>suas fotos.</em></h2></div><label className="sport-search"><Search size={19} aria-hidden="true" /><span className="sport-sr">Pesquise seu evento esportivo</span><input type="search" value={query} placeholder="Pesquise seu evento esportivo..." onChange={event => { setQuery(event.target.value); setVisible(6); }} /></label></div>
+      <section className="sport-events" id="fotos" aria-labelledby="sport-events-title"><div className="sport-section-top" data-reveal><div><span className="sport-section-label">SUA PROVA EM IMAGENS</span><h2 id="sport-events-title">Encontre <em>suas fotos.</em></h2></div><div className="sport-album-filters"><label className="sport-search"><Search size={19} aria-hidden="true" /><span className="sport-sr">Pesquise seu evento esportivo</span><input type="search" value={query} placeholder="Nome, cidade ou data do evento..." onChange={event => { setQuery(event.target.value); setVisible(6); }} /></label><label className="sport-date-filter"><CalendarDays size={17}/><span>Data do evento</span><input type="date" aria-label="Filtrar pela data do evento" value={eventDate} onChange={event=>{setEventDate(event.target.value);setVisible(6)}}/></label>{eventDate&&<button className="sport-date-clear" onClick={()=>setEventDate("")}>Limpar data</button>}</div></div>
         <div className="sport-events-grid">{events.slice(0, visible).map((entry, index) => <SportsEventCard key={entry.id + entry.coverUrl} entry={entry} index={index} handle={handle} example={() => setNotice("Este evento é uma demonstração da prévia. Os eventos reais cadastrados no gestor levam diretamente ao álbum informado em Veja suas fotos aqui.")} />)}</div>
-        {!events.length && <div className="sport-empty"><Camera size={30} /><h3>{query ? "Nenhum evento encontrado" : "Novos registros em breve."}</h3><p>{query ? "Tente outro nome ou cidade." : "Os próximos eventos vão aparecer por aqui."}</p>{query && <button onClick={() => setQuery("")}>Limpar busca</button>}</div>}
+        {!events.length && <div className="sport-empty"><Camera size={30} /><h3>{query || eventDate ? "Nenhum evento encontrado" : "Novos registros em breve."}</h3><p>{query || eventDate ? "Tente outro nome, cidade ou data." : "Os próximos eventos vão aparecer por aqui."}</p>{(query||eventDate) && <button onClick={() => {setQuery("");setEventDate("")}}>Limpar busca</button>}</div>}
         <div className="sport-events-controls">{visible < events.length && <button onClick={() => setVisible(count => count + 6)}>Mais eventos <ArrowDown size={17} /></button>}{visible > 6 && <button className="secondary" onClick={() => setVisible(count => Math.max(6, count - 6))}>Menos eventos <ArrowUp size={17} /></button>}</div>
       </section>
 

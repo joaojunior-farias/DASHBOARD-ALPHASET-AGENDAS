@@ -463,6 +463,21 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
       const [ordinary] = (await client.query("SELECT permissions FROM dashboard_users WHERE username_key='operador_comum_novo'")).rows;
       assert.deepEqual(ordinary.permissions,['agenda','clients']);
     });
+    await t.test('catálogo valida o lote e preserva duplicados mesmo em importações concorrentes',async()=>{
+      const post=input=>website.POST(request('site',input));
+      const row={title:'HYROX catálogo',eventDate:shift(-1),city:'Barcarena',category:'Hyrox',externalUrl:'https://esporte.alphasetstudio.com.br/album/2de664-teste',coverUrl:'',availability:'pending',availableAt:shift(1)+'T12:00:00.000Z'};
+      const input={action:'catalog-save',published:true,albums:[row]};
+      assert.equal((await website.POST(request('site',input,false,''))).status,401);
+      const cross=request('site',input);cross.headers.set('origin','https://invalid.example');assert.equal((await website.POST(cross)).status,403);
+      assert.equal((await post({...input,albums:[row,{...row,externalUrl:'https://banlek.com/album/invalid-test',eventDate:'2026-02-30'}]})).status,400);
+      assert.equal((await client.query("SELECT count(*) FROM site_entries WHERE title='HYROX catálogo'")).rows[0].count,'0');
+      const results=await Promise.all([post(input),post({...input,albums:[{...row,externalUrl:'https://banlek.com/album/2de664-other'}]})]);
+      const saved=await Promise.all(results.map(r=>r.json()));assert.equal(saved.reduce((n,r)=>n+r.imported,0),1);assert.equal(saved.reduce((n,r)=>n+r.skipped,0),1);
+      const [entry]=(await client.query("SELECT * FROM site_entries WHERE title='HYROX catálogo'")).rows;assert.equal(entry.availability,'pending');assert.equal(entry.available_at.toISOString(),row.availableAt);
+      assert.deepEqual(await (await post(input)).json(),{ok:true,imported:0,skipped:1});
+      assert.equal((await post({...gallery,id:randomUUID(),version:0,externalUrl:row.externalUrl})).status,409);
+      await client.query('DELETE FROM site_entries WHERE id=$1',[entry.id]);
+    });
   } finally {
     await closeDb?.();
     await client?.end();

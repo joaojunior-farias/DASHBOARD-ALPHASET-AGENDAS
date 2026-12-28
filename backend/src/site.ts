@@ -9,6 +9,8 @@ import { readCookie } from "./server/cookies.js";
 import { defaultSiteSettings, parseVisualItems, platformFor, previewSettingKeys, publicHttpsUrl } from "./site-model.js";
 import { instagramFeed } from "./instagram.js";
 import { calendarMutation, siteCalendarData } from "./site-calendar.js";
+import {previewCatalog,CatalogError,albumIdentity} from "./album-catalog.js";
+import {saveCatalog} from "./site-catalog.js";
 import { previewEventLink } from "./link-preview.js";
 
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -40,9 +42,13 @@ export async function POST(request: Request) {
   catch { return json({ error: "Dados inválidos." }, 400); }
   const db = getDb();
   if (typeof input.action === "string" && ["calendar-save","calendar-remove","calendar-feature","calendar-artwork"].includes(input.action)) return calendarMutation(input);
+  if (input.action === "catalog-save") return saveCatalog(input);
+  if (input.action === "catalog-preview") {
+    try {return json(await previewCatalog(input.url))}catch(error){return json({error:error instanceof CatalogError?error.message:"Não foi possível consultar a plataforma. Tente novamente ou cadastre manualmente.",code:error instanceof CatalogError?error.code:"unavailable"},422)}
+  }
   if (input.action === "preview") {
     try { return json(await previewEventLink(input.url)); }
-    catch { return json({ error: "Não foi possível buscar a capa. Envie uma imagem manualmente ou confira o link da Banlek/Fotop." }, 422); }
+    catch (error) { return json({ error: error instanceof CatalogError ? error.message : "Não foi possível buscar os dados. Envie uma imagem manualmente ou confira o link público." }, 422); }
   }
   if (input.action === "asset") {
     const asset = decodeImage(input.image);
@@ -115,13 +121,21 @@ export async function POST(request: Request) {
   }
   if (assetId && !(await db.select({ id: siteAssets.id }).from(siteAssets).where(eq(siteAssets.id, assetId))).length) return json({ error: "Capa indisponível. Envie novamente." }, 400);
   return db.transaction(async tx => {
+    if(input.segment === "sports") await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('site-album-catalog',0))`);
     // Serialize changes to this entry; stale edits must not upload orphaned covers.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${"site:" + id}, 0))`);
     const [existing] = await tx.select().from(siteEntries).where(eq(siteEntries.id, id));
     if ((existing?.version ?? 0) !== version) return json({ error: "Cadastro alterado. Recarregue antes de salvar." }, 409);
+    const availability = input.availability === undefined ? existing?.availability ?? "unknown" : input.availability;
+    const availableAt = input.availableAt === undefined ? existing?.availableAt ?? null : input.availableAt === null || input.availableAt === "" ? null : typeof input.availableAt === "string" && /^\d{4}-\d{2}-\d{2}T/.test(input.availableAt) && Number.isFinite(Date.parse(input.availableAt)) ? new Date(input.availableAt) : undefined;
+    if(!["available","pending","unknown"].includes(String(availability)) || availableAt === undefined || availability !== "pending" && availableAt !== null) return json({error:"Confira a disponibilidade e o horário de liberação do álbum."},400);
+    if(input.segment === "sports") {
+      const key=albumIdentity(externalUrl);
+      if(key) {const others=await tx.select({id:siteEntries.id,externalUrl:siteEntries.externalUrl}).from(siteEntries).where(eq(siteEntries.segment,"sports"));if(others.some(row=>row.id!==id&&albumIdentity(row.externalUrl)===key)) return json({error:"Este álbum já está cadastrado. Edite o cadastro existente."},409)}
+    }
     if (image) await tx.insert(siteAssets).values(image);
     const values = { title, city, category, externalUrl, eventDate: date, segment: input.segment as "sports" | "studio", published: input.published as boolean,
-      featured: input.featured as boolean, sortOrder: Number(input.sortOrder), coverRemoteUrl, coverAssetId: image?.id ?? assetId };
+      availability: availability as "available"|"pending"|"unknown", availableAt, featured: input.featured as boolean, sortOrder: Number(input.sortOrder), coverRemoteUrl, coverAssetId: image?.id ?? assetId };
     if (existing) await tx.update(siteEntries).set({ ...values, version: version + 1 }).where(eq(siteEntries.id, id));
     else await tx.insert(siteEntries).values({ id, ...values });
     return json({ ok: true });

@@ -40,35 +40,8 @@ export function metadataFromHtml(html: string, pageUrl: string) {
 }
 
 export async function previewEventLink(input: unknown) {
-  const initial = permittedPreviewUrl(input);
-  if (!initial) throw new Error("Use o link de um evento da Banlek ou Fotop. Para outras galerias, cadastre a capa manualmente.");
-  let target: string = initial;
-  for (let redirects = 0; redirects < 4; redirects++) {
-    const addresses = await lookup(new URL(target).hostname, { all: true });
-    if (!addresses.length || addresses.some(row => !publicAddress(row.address))) throw new Error("Endereço indisponível para consulta.");
-    const response: Response = await fetch(target, { redirect: "manual", signal: AbortSignal.timeout(8000), headers: { accept: "text/html" } });
-    if (response.status >= 300 && response.status < 400) {
-      const location: string | null = response.headers.get("location");
-      await response.body?.cancel();
-      const next: string | null = location && permittedPreviewUrl(new URL(location, target).href);
-      if (!next) break;
-      target = next;
-      continue;
-    }
-    if (!response.ok || !response.headers.get("content-type")?.includes("text/html")) { await response.body?.cancel(); break; }
-    const reader = response.body?.getReader();
-    if (!reader) break;
-    const decoder = new TextDecoder(); let html = ""; let bytes = 0;
-    try {
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        bytes += chunk.value.byteLength;
-        if (bytes > 1_000_000) break;
-        html += decoder.decode(chunk.value, { stream: true });
-      }
-    } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
-    return metadataFromHtml(html, target);
-  }
-  throw new Error("Não foi possível obter a capa. Você pode enviar uma imagem manualmente.");
+  const {previewCatalog}=await import("./album-catalog.js");
+  const result=await previewCatalog(input);
+  if(result.albums.length!==1)throw new Error("Use Importar catálogo para trazer vários álbuns desta loja.");
+  return {...result.albums[0],platform:platformFor(result.albums[0].externalUrl)};
 }
