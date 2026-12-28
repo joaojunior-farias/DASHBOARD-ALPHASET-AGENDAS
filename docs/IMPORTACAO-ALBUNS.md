@@ -19,3 +19,7 @@ Na vitrine, os álbuns seguem a data do evento, do mais recente ao mais antigo. 
 “Na vitrine” controla se o card aparece. A disponibilidade na plataforma é independente: disponível, aguardando publicação ou não confirmada. A data da prova não confirma publicação. Um horário previsto pode mostrar contagem regressiva; ao vencer, permanece aguardando confirmação, sem liberar o link automaticamente. Não há monitoramento contínuo das liberações nas plataformas.
 
 As imagens continuam hospedadas nas plataformas de origem; alterações ou remoções por elas podem exigir uma nova capa. Nenhuma foto de venda é copiada para o banco da Alpha.
+
+O filtro “Plataforma” mostra Todos, Banlek ou Fotop e funciona junto com a busca por nome/data, no gestor e na prévia esportiva. Ao trocar o filtro, a navegação volta à primeira página.
+
+Para obter um arquivo dos dados já cadastrados, filtre por Banlek ou Fotop e clique em **Baixar catálogo JSON**. A exportação considera os filtros e todas as páginas da lista, incluindo rascunhos. Contém apenas os campos de catálogo aceitos pelo importador; capas enviadas diretamente ao sistema não são incorporadas no arquivo. Isso não coleta álbuns novos da plataforma. Para novos álbuns, cole o link público em Importar catálogo ou em Novo álbum. Se houver bloqueio pela plataforma, use cadastro manual ou coleta assistida pelo navegador.
