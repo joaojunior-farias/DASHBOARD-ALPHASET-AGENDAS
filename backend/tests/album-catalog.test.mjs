@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {albumIdentity,catalogUrl,catalogDate,catalogFromHtml,albumFromHtml,fotopPageAlbums,validateCatalogAlbum} from '../dist/album-catalog.js';
+import {albumIdentity,catalogUrl,catalogDate,catalogFromHtml,albumFromHtml,fotopPageAlbums,validateCatalogAlbum,previewCatalog} from '../dist/album-catalog.js';
 const base='https://alphaset.fotop.com';
 const row={title:'CORRE DE QUINTA',eventDate:'2026-10-22',city:'Barcarena, PA',category:'',externalUrl:base+'/eventos/corre/e/351532',coverUrl:'https://photos.fotop.com/cover.jpg',availability:'available',availableAt:null};
 test('identifica o álbum independente da loja e rejeita dashboards',()=>{
@@ -27,4 +27,16 @@ test('nenhuma foto ou data de evento não confirma publicação',()=>{
   assert.equal(validateCatalogAlbum({...row,eventDate:'2026-02-30'}),null);
   assert.equal(validateCatalogAlbum({...row,availableAt:'2027-01-01T00:00:00Z'}),null);
   assert.equal(validateCatalogAlbum({...row,availability:'pending',availableAt:'2027-01-01T00:00:00Z'}).availableAt,'2027-01-01T00:00:00.000Z');
+});
+
+test('consulta usa seleção pública de idioma e datas ISO, independente dos rótulos traduzidos',async()=>{
+  const calls=[];
+  const result=await previewCatalog(base+'/fotos/',async url=>{
+    const u=new URL(url);calls.push(u);
+    if(u.pathname==='/fotos/eventos/busca-eventos/')return {url,type:'application/json',body:JSON.stringify([{id_produtos_eventos:'351532',nome:row.title,data:row.eventDate,cidade:'Barcarena',estado:'PA',tem_foto_evento:'1',qtd_fotos:'300',url:'/eventos/corre/e/351532'}])};
+    if(u.searchParams.get('status')==='ativo')return {url,type:'text/html',body:`<div class="card-evt-busca"><a class="a-card-evento-home-busca" href="/eventos/corre/e/351532"><b class="card-titulo-evento">Example</b><span class="card-data-evento">10/22/2026</span></a></div><button class="btn-mais-eventos">More</button><script>var path='/fotos/eventos/busca-eventos/'</script>`};
+    return {url,type:'text/html',body:'<a href="/?status=ativo">View all events</a>'};
+  });
+  assert.equal(calls[0].searchParams.get('lang'),'br');assert.equal(calls[1].searchParams.get('lang'),'br');assert.equal(calls[2].searchParams.get('pag'),'1');
+  assert.equal(result.albums.length,1);assert.equal(result.albums[0].eventDate,'2026-10-22');assert.equal(result.hasMore,false);
 });

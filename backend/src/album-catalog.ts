@@ -21,7 +21,7 @@ export function catalogFromHtml(html:string,pageUrl:string){
     rows.push({title,eventDate,city,category,coverUrl,externalUrl:href,availability:active?'available':'unknown',availableAt:null});
   });
   const albums=[...new Map(rows.map(row=>[albumIdentity(row.externalUrl),row])).values()];
-  const all=$('a').filter((_,n)=>clean($(n).text()).toLowerCase()==='ver todos os eventos').first().attr('href');const allUrl=all?absolute(all,pageUrl):'';
+  const all=$('a[href]').filter((_,n)=>{const href=absolute($(n).attr('href'),pageUrl);return !!href&&new URL(href).origin===new URL(pageUrl).origin&&new URL(href).pathname==='/'&&new URL(href).searchParams.get('status')==='ativo'}).first().attr('href');const allUrl=all?absolute(all,pageUrl):'';
   return {albums,allUrl:allUrl&&new URL(allUrl).origin===new URL(pageUrl).origin?allUrl:null,hasMore:$('.btn-mais-eventos').length>0||$('a[rel=next]').length>0};
 }
 export function albumFromHtml(html:string,url:string):CatalogAlbum|null{
@@ -68,23 +68,26 @@ async function publicResponse(url:string,deadline=Date.now()+30000){
     return {body:Buffer.concat(chunks).toString('utf8'),url:target,type:response.headers.get('content-type')||''};
   }throw new CatalogError('Não foi possível ler este link público.');
 }
-export async function previewCatalog(input:unknown){
-  const url=catalogUrl(input);if(!url)throw new CatalogError('Use o link público da loja ou do álbum. Links de dashboard exigem login e não são links de venda.');
+export async function previewCatalog(input:unknown,readPage=publicResponse){
+  let url=catalogUrl(input);if(!url)throw new CatalogError('Use o link público da loja ou do álbum. Links de dashboard exigem login e não são links de venda.');
+  // Fotop localizes dates by request location; the public language selector uses lang=br.
+  if(platformFor(url)==='Fotop'){const localized=new URL(url);localized.searchParams.set('lang','br');url=localized.href}
   const deadline=Date.now()+30000;
-  const response=await publicResponse(url,deadline);if(!response.type.includes('text/html'))throw new CatalogError('Este link não é uma página pública de álbuns.');
+  const response=await readPage(url,deadline);if(!response.type.includes('text/html'))throw new CatalogError('Este link não é uma página pública de álbuns.');
   if(albumIdentity(response.url)){const album=albumFromHtml(response.body,response.url);if(!album)throw new CatalogError('Não foi possível identificar este álbum. Preencha os dados manualmente.');return {sourceUrl:response.url,albums:[album],hasMore:false,warnings:album.eventDate?[]:['Confira a data do evento antes de importar.']}}
   let parsed=catalogFromHtml(response.body,response.url),sourceUrl=response.url,sourceHtml=response.body;
-  if(parsed.allUrl&&parsed.allUrl!==sourceUrl){const all=await publicResponse(parsed.allUrl,deadline);parsed=catalogFromHtml(all.body,all.url);sourceUrl=all.url;sourceHtml=all.body}
+  if(parsed.allUrl&&parsed.allUrl!==sourceUrl){const allUrl=new URL(parsed.allUrl);if(platformFor(allUrl.href)==='Fotop')allUrl.searchParams.set('lang','br');const all=await readPage(allUrl.href,deadline);parsed=catalogFromHtml(all.body,all.url);sourceUrl=all.url;sourceHtml=all.body}
   if(!parsed.albums.length)throw new CatalogError('A página não forneceu álbuns no HTML. Use o catálogo coletado no navegador.','browser_required');
   const warnings:string[]=[];
   // Only the public pagination route advertised by Fotop's catalog is followed.
   if(platformFor(sourceUrl)==='Fotop'&&parsed.hasMore&&sourceHtml.includes('/fotos/eventos/busca-eventos/')&&new URL(sourceUrl).searchParams.get('status')==='ativo'){
-    for(let page=2;page<=10;page++){
+    for(let page=1;page<=10;page++){
       try{
         const next=new URL('/fotos/eventos/busca-eventos/',sourceUrl);next.searchParams.set('pag',String(page));next.searchParams.set('status','ativo');
-        const response=await publicResponse(next.href,deadline);
+        const response=await readPage(next.href,deadline);
         if(!response.type.includes('json'))throw new CatalogError('A plataforma não forneceu a próxima página.');
         const raw:unknown=JSON.parse(response.body),rows=fotopPageAlbums(raw,sourceUrl);
+        if(page===1)parsed.albums=[];
         const existing=new Set(parsed.albums.map(row=>albumIdentity(row.externalUrl)));
         const fresh=rows.filter(row=>!existing.has(albumIdentity(row.externalUrl)));parsed.albums.push(...fresh);
         if(!Array.isArray(raw)||raw.length<40||!fresh.length){parsed.hasMore=false;break}
