@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.6.0 — 2026-12-29
+
+- Calendário abre no primeiro mês com corridas e navega somente entre meses com eventos publicados e futuros.
+- Formulário de inscrição nos destaques, calendário e cartaz ampliado, no computador e no celular.
+- Nome, idade e cidade obrigatórios; equipe opcional; dados validados incluídos na mensagem para o organizador no WhatsApp.
+- Inscrições em breve ou encerradas continuam bloqueadas; formulário não grava dados pessoais no servidor.
+
 ## 1.5.1 — 2026-12-29
 
 - Calendário no computador em lista de cards retangulares, um abaixo do outro, com cartaz à esquerda e informações ao lado.
