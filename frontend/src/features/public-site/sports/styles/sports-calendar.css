@@ -243,6 +243,15 @@
   align-items: flex-start;
   gap: 12px;
 }
+/* Agrupa o cabeçalho para acomodar a miniatura no celular. */
+.race-card-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: inherit;
+  min-width: 0;
+  width: 100%;
+}
 .race-timing {
   font-size: 10px;
   letter-spacing: 1.2px;
@@ -1419,4 +1428,17 @@
 }
 .race-poster-content p[role="alert"] {
   color: #a51f26;
+}
+
+/* Resumo e paginação são exclusivos do celular; o desktop mantém todos os dados. */
+.race-mobile-summary,
+.race-day-title,
+.race-more-events {
+  display: none;
+}
+.race-day-group {
+  display: contents;
+}
+.race-card[id] {
+  scroll-margin-top: 20px;
 }

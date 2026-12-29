@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calendarExamples,
+  calendarEventPath,
+  racesByDate,
   calendarWhatsapp,
   isThisWeek,
   kitPriceLabel,
@@ -141,4 +143,34 @@ test("evento fica até o fim do dia em Belém e some do site no dia seguinte, pr
   assert.equal(upcomingRaces(events, after).length, 0);
   assert.equal(events[0], event);
   assert.equal(event.published, true);
+});
+
+test("saiba mais preserva rotas públicas e de prévia e aponta para o evento", () => {
+  for (const path of ["/esporte/calendario", "/site/previa/esporte/calendario"]) {
+    const target = new URL(calendarEventPath(path, "evento 7"), "https://alphasetstudio.com.br");
+    assert.equal(target.pathname, path);
+    assert.equal(target.searchParams.get("evento"), "evento 7");
+    assert.equal(decodeURIComponent(target.hash), "#evento-evento 7");
+  }
+});
+test("eventos simultâneos ficam no mesmo dia sem perder a ordem ou os dias seguintes", () => {
+  const base = calendarExamples("2027-01-06")[0];
+  const events = Array.from({ length: 7 }, (_, i) => ({
+    ...base,
+    id: String(i),
+    eventDate: i < 5 ? "2027-01-07" : "2027-01-08",
+  }));
+  const groups = racesByDate(monthRaces(events, "2027-01", "2027-01-06"));
+  assert.deepEqual(
+    groups.map(({ date, races }) => [date, races.length]),
+    [
+      ["2027-01-07", 5],
+      ["2027-01-08", 2],
+    ],
+  );
+  assert.deepEqual(
+    groups.flatMap(({ races }) => races.map((event) => event.id)),
+    events.map((event) => event.id),
+  );
+  assert.deepEqual(racesByDate([]), []);
 });

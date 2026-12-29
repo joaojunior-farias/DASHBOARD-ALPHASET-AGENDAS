@@ -242,7 +242,7 @@
     display: grid;
   }
   .race-featured-track {
-    grid-auto-columns: 100%;
+    grid-auto-columns: calc((100% - 12px) / 2);
     gap: 12px;
     align-items: stretch;
   }
@@ -252,68 +252,114 @@
     min-height: 0;
     border-radius: 13px;
   }
-  .race-featured-card .race-cover {
-    min-height: 0;
-    aspect-ratio: 1.12;
-    border-right: 0;
-    border-bottom: 1px solid var(--sp-line);
-    flex-shrink: 0;
+  .race-card {
+    position: relative;
   }
-  .race-featured-card .race-card-body {
-    padding: 20px;
-    gap: 9px;
+  .race-card .race-cover {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    width: 100px;
+    height: 134px;
+    min-height: 0;
+    aspect-ratio: auto;
+    border: 1px solid var(--sp-line);
+    border-radius: 8px;
+  }
+  .race-card .race-cover > img {
+    position: absolute;
+    inset: 0;
+  }
+  .race-card .race-card-body {
+    padding: 12px;
+    gap: 8px;
     flex: 1;
   }
-  .race-featured-card h3 {
-    font-size: 23px;
+  .race-card-heading {
+    padding-left: 112px;
+    min-height: 134px;
+    gap: 5px;
+    justify-content: center;
+  }
+  .race-card h3 {
+    font-size: 18px;
     line-height: 1.2;
     letter-spacing: -0.3px;
-    min-height: 36px;
+    min-height: 0;
   }
   .race-timing {
-    font-size: 10px;
-    letter-spacing: 1px;
+    font-size: 9px;
+    letter-spacing: 0.7px;
+    line-height: 1.4;
   }
   .race-modality {
-    font-size: 11px;
-    padding: 6px 9px;
+    font-size: 10px;
+    padding: 4px 7px;
   }
   .race-date {
-    font-size: 18px;
-    gap: 5px;
+    font-size: 14px;
+    gap: 6px;
+    padding: 5px 7px;
+    margin: 0;
+    border-radius: 7px;
   }
   .race-date svg {
-    width: 20px;
-    height: 20px;
-  }
-  .race-featured-card .race-details {
-    gap: 8px;
-    font-size: 10px;
-  }
-  .race-featured-card .race-details > div {
-    display: block;
-  }
-  .race-featured-card .race-details dt {
-    font-size: 11px;
-    margin-bottom: 3px;
-  }
-  .race-details dt svg {
     width: 16px;
     height: 16px;
   }
-  .race-featured-card .race-details dd {
-    font-size: 16px;
+  .race-card .race-details {
+    gap: 6px;
+    margin: 0;
   }
-  .race-featured-card .race-registration {
-    font-size: 14px;
-    padding: 13px;
-    gap: 5px;
-    min-height: 44px;
+  .race-card .race-details > div {
+    display: block;
+    padding: 7px 8px;
     border-radius: 7px;
   }
+  .race-card .race-details dt {
+    font-size: 10px;
+    margin-bottom: 2px;
+    gap: 4px;
+  }
+  .race-card .race-details dt svg {
+    width: 13px;
+    height: 13px;
+  }
+  .race-card .race-details dd {
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .race-card .race-city {
+    font-size: 11px;
+    margin-top: 2px;
+  }
+  .race-card .race-kit dd {
+    font-size: 16px;
+  }
+  .race-card .race-registration {
+    font-size: 13px;
+    padding: 10px 12px;
+    gap: 6px;
+    min-height: 42px;
+    border-radius: 8px;
+  }
   .race-registration svg {
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
+  }
+  .race-card .race-view-poster {
+    left: 5px;
+    right: 5px;
+    bottom: 5px;
+    min-height: 34px;
+    justify-content: center;
+    gap: 4px;
+    padding: 5px;
+    font-size: 10px;
+  }
+  .race-card .race-view-poster svg {
+    width: 12px;
+    height: 12px;
   }
   .race-demo-art,
   .race-month-grid .race-demo-art {
@@ -335,8 +381,7 @@
     left: 6px;
     padding: 3px 5px;
   }
-  .sport-events-grid,
-  .race-month-grid {
+  .sport-events-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
@@ -402,36 +447,157 @@
     right: 6px;
     bottom: 6px;
   }
+  .race-month-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .race-day-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+  .race-day-title {
+    display: block;
+    font-size: 15px;
+    letter-spacing: 0;
+    color: var(--sp-ink);
+  }
   .race-month-grid .race-card {
     border-radius: 13px;
   }
-  .race-month-grid .race-card-body {
+  .race-month-grid .race-card h3 {
+    font-size: 17px;
+    line-height: 1.2;
+    letter-spacing: -0.3px;
+  }
+  .race-month-grid .race-cover {
+    width: 90px;
+    height: 120px;
+  }
+  .race-month-grid .race-card-heading {
+    padding-left: 102px;
+    min-height: 120px;
+  }
+  .race-month-grid .race-details > div {
+    display: block;
+  }
+  .race-month-grid .race-details > .race-location,
+  .race-month-grid .race-details > .race-organizer {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .race-month-grid .race-details dt {
+    font-size: 11px;
+    margin-bottom: 2px;
+  }
+  .race-month-grid .race-details dd {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .race-month-grid .race-location dd,
+  .race-month-grid .race-organizer dd {
+    max-width: 65%;
+    text-align: right;
+  }
+  .race-month-grid .race-kit dd {
+    font-size: 14px;
+  }
+  .race-month-grid .race-mobile-hidden {
+    display: none;
+  }
+  .race-more-events {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    border: 1px solid var(--sp-line);
+    background: var(--sp-soft);
+    color: var(--sp-ink);
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .race-featured-card .race-cover {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border: 0;
+    border-radius: 0;
+    border-bottom: 1px solid var(--sp-line);
+  }
+  .race-featured-card .race-card-body {
     padding: 13px 11px;
     gap: 10px;
   }
-  .race-month-grid .race-card h3 {
-    font-size: 16px;
-    letter-spacing: -0.4px;
+  .race-featured-card .race-card-heading {
+    padding: 0;
+    min-height: 0;
+    gap: 8px;
+  }
+  .race-featured-card h3 {
+    font-size: 15px;
     line-height: 1.2;
+    letter-spacing: -0.25px;
   }
-  .race-month-grid .race-cover {
-    aspect-ratio: 1;
+  .race-featured-card .race-timing,
+  .race-featured-card .race-modality,
+  .race-featured-card .race-details,
+  .race-featured-card .race-registration {
+    display: none;
   }
-  .race-month-grid .race-details {
-    grid-template-columns: 1fr;
-    gap: 11px;
-    margin: 0 0 12px;
-    font-size: 11px;
+  .race-featured-card .race-date {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 12px;
   }
-  .race-month-grid .race-details dt {
-    font-size: 9px;
-    margin-bottom: 3px;
+  .race-featured-card .race-date svg {
+    width: 14px;
+    height: 14px;
   }
-  .race-month-grid .race-registration {
-    min-height: 44px;
-    font-size: 10px;
+  .race-mobile-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    margin-top: auto;
+  }
+  .race-mobile-summary p {
+    display: flex;
+    align-items: center;
     gap: 5px;
-    padding: 9px;
+    font-size: 12px;
+    color: var(--sp-muted);
+    overflow-wrap: anywhere;
+  }
+  .race-learn-more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    min-height: 44px;
+    border-top: 1px solid var(--sp-line);
+    color: var(--sp-accent-deep);
+    font-size: 12px;
+    font-weight: 750;
+  }
+  .race-featured-card .race-view-poster {
+    left: auto;
+    right: 5px;
+    bottom: 5px;
+    min-height: 32px;
+    padding: 6px 7px;
+    font-size: 9px;
+  }
+  .race-card .race-no-cover {
+    min-height: 0;
   }
   .sport-work-frame {
     min-height: 380px;

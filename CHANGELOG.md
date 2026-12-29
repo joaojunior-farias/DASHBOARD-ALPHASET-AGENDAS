@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.4.1 — 2026-12-29
+
+- Destaques compactos no celular, no tamanho dos cards de fotos, com nome, data, percurso e acesso aos detalhes no calendário.
+- Calendário móvel em uma coluna, com dados completos, três eventos por dia e botão para mostrar mais.
+- Arte Eu Vou adaptada ao toque, com prévia maior, seleção de evento em modal pesquisável e ações de trocar foto, redefinir e baixar juntas.
+- Controles completos e apresentação do computador preservados; cartaz ampliado disponível no botão da imagem.
+
 ## 1.4.0 — 2026-12-29
 
 - Publicação do Esporte pelo gestor, com retorno à tela de construção sem perder o conteúdo.
