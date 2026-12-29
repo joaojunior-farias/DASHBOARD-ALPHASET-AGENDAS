@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "./db/index.js";
-import { siteAssets, siteConfiguration, siteEntries } from "./db/schema.js";
+import { siteAssets, siteConfiguration, siteEntries, siteVideoAssets } from "./db/schema.js";
 import { uuidPattern } from "./agenda-model.js";
 import { adminCookie, validAdminSession } from "./server/admin-session.js";
 import { acceptsJson, requestSite } from "./server/config.js";
 import { readCookie } from "./server/cookies.js";
-import { defaultSiteSettings, parseVisualItems, platformFor, previewSettingKeys, publicHttpsUrl } from "./site-model.js";
+import { defaultSiteSettings, effectiveSiteSettings, parseVisualItems, platformFor, publicHttpsUrl } from "./site-model.js";
+import { siteVideoId } from "./site-video-model.js";
 import { instagramFeed } from "./instagram.js";
 import { calendarMutation, siteCalendarData } from "./site-calendar.js";
 import {previewCatalog,CatalogError,albumIdentity} from "./album-catalog.js";
@@ -25,8 +26,7 @@ export async function GET(request: Request) {
   const [configuration] = await db.select().from(siteConfiguration).where(eq(siteConfiguration.id, "main"));
   const rows = await db.select().from(siteEntries).where(admin ? undefined : eq(siteEntries.published, true))
     .orderBy(desc(siteEntries.featured), asc(siteEntries.sortOrder), desc(siteEntries.eventDate), asc(siteEntries.id));
-  const settings = { ...defaultSiteSettings, ...configuration?.content };
-  if (!admin) for (const key of previewSettingKeys) settings[key] = defaultSiteSettings[key];
+  const settings = effectiveSiteSettings(configuration?.content, !admin);
   return json({ settings, ...(admin ? { instagram: await instagramFeed(), calendarEvents: await siteCalendarData() } : {}), version: configuration?.version ?? 0,
     siteUrl: process.env.SITE_URL || "https://alphasetstudio.com.br", entries: rows.map(({ createdAt, ...entry }) => ({ ...entry,
       platform: platformFor(entry.externalUrl), coverUrl: entry.coverAssetId ? `/api/site/imagem?id=${entry.coverAssetId}` : entry.coverRemoteUrl })) });
@@ -67,16 +67,19 @@ export async function POST(request: Request) {
     const optionalLinks = ["sportsRegistrationUrl", "sportsArtworkUrl"];
     const optionalPhones = ["sportsWhatsapp", "studioWhatsapp"];
     const assetIds = new Set<string>();
+    const videoIds = new Set<string>();
     for (const key of Object.keys(defaultSiteSettings)) {
       const supplied = (input.settings as Record<string, unknown>)[key];
       const value = text(supplied === undefined ? previous[key] : supplied, collections.includes(key) ? 20000 : key === "about" ? 2000 : 800);
       if (value === null) return json({ error: "Confira os campos da apresentação." }, 400);
       if (collections.includes(key)) {
-        const items = parseVisualItems(value, key === "sportsInstagramItems", key === "sportsWorkItems" ? 15 : 12);
+        const items = parseVisualItems(value, key === "sportsInstagramItems", key === "sportsWorkItems" ? 15 : 12, key === "sportsWorkItems");
         if (!items) return json({ error: "Confira os títulos, imagens e links dos itens. No Instagram, use links de publicações ou Reels." }, 400);
         for (const item of items) {
           const match = item.imageUrl.match(/^\/api\/site\/imagem\?id=([a-f0-9-]{36})$/);
           if (match) assetIds.add(match[1]);
+          const videoId = siteVideoId(item.imageUrl);
+          if (videoId) videoIds.add(videoId);
         }
         settings[key] = JSON.stringify(items);
         continue;
@@ -94,6 +97,10 @@ export async function POST(request: Request) {
     if (assetIds.size) {
       const assets = await db.select({ id: siteAssets.id }).from(siteAssets).where(inArray(siteAssets.id, [...assetIds]));
       if (assets.length !== assetIds.size) return json({ error: "Uma imagem está indisponível. Envie novamente." }, 400);
+    }
+    if (videoIds.size) {
+      const videos = await db.select({ id: siteVideoAssets.id }).from(siteVideoAssets).where(inArray(siteVideoAssets.id, [...videoIds]));
+      if (videos.length !== videoIds.size) return json({ error: "Um vídeo está indisponível. Envie novamente." }, 400);
     }
     const saved = input.version === 0
       ? await db.insert(siteConfiguration).values({ id: "main", content: settings }).onConflictDoNothing().returning()

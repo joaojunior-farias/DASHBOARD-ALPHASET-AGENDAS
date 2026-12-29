@@ -349,7 +349,7 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
     const { base32, totpCode } = await import('../dist/server/mfa.js');
     const { serviceAuthorization } = await import('../dist/service-auth.js');
     const cookiesOf = response => response.headers.getSetCookie().filter(value => !value.includes('Max-Age=0')).map(value => value.split(';')[0]).join('; ');
-    await t.test('credencial pública só autoriza leitura das duas rotas de publicação', () => {
+    await t.test('credencial pública só autoriza leitura das rotas de publicação', () => {
       const auth = serviceAuthorization('a'.repeat(64), 'b'.repeat(64));
       for (const path of ['/api/site', '/api/site/imagem?id=' + randomUUID()]) assert.equal(auth(new Request('https://api.test' + path, { headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })), 'public');
       for (const [path, method] of [['/api/agenda','GET'],['/api/usuarios','GET'],['/api/site','POST'],['/api/seguranca','GET'],['/api/monitoramento','GET']]) assert.equal(auth(new Request('https://api.test' + path, { method, headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })), null);
@@ -514,6 +514,56 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
       const concurrent=await Promise.all([post(next),post(next)]);assert.deepEqual(concurrent.map(row=>row.status).sort(),[200,409]);
       const [untouched]=(await client.query('SELECT * FROM site_entries WHERE id=$1',[studio])).rows;assert.equal(untouched.version,1);assert.equal(untouched.published,false);
       await client.query('DELETE FROM site_entries WHERE id=ANY($1::uuid[])',[[...ids,studio]]);
+    });
+    await t.test('vídeo enviado exige permissão, persiste e reproduz intervalos sem expor a prévia',async()=>{
+      const video=await import('../dist/site-video.js');
+      const token=`alpha_set_admin=${await newAdminSession({role:'master',subject:'master'})}`;
+      const payload=Buffer.alloc(2_100_123,0x61);payload.writeUInt32BE(24);payload.write('ftyp',4);payload.write('isom',8);
+      const upload=(content=payload,patch={})=>{
+        const headers=new Headers(request('site',null,false,token).headers);headers.set('content-type','video/mp4');
+        for(const [key,value] of Object.entries(patch))headers.set(key,value);
+        return new Request('http://localhost:3001/api/site/video',{method:'POST',headers,body:content});
+      };
+      assert.equal((await video.POST(upload(payload,{cookie:''}))).status,401);
+      assert.equal((await video.POST(upload(payload,{'x-alpha-set-host':'alphasetstudio.com.br'}))).status,404);
+      assert.equal((await video.POST(upload(payload,{'x-alpha-set-host':'127.0.0.1:3000'}))).status,404);
+      assert.equal((await video.POST(upload(payload,{origin:'https://invalid.example'}))).status,403);
+      assert.equal((await video.POST(upload(payload,{'sec-fetch-site':'cross-site'}))).status,403);
+      assert.equal((await video.POST(upload(payload,{'content-type':'text/html'}))).status,415);
+      assert.equal((await video.POST(upload(payload,{'content-length':'100000001'}))).status,413);
+      assert.equal((await video.POST(upload(Buffer.alloc(40)))).status,400);
+      const saved=await video.POST(upload());assert.equal(saved.status,201);
+      const {url}=await saved.json(),id=new URL(url,'https://example.com').searchParams.get('id');
+      const read=(range,cookie=token,host='localhost:3000')=>{
+        const headers=new Headers({'x-alpha-set-host':host,cookie});if(range!==undefined)headers.set('range',range);
+        return video.GET(new Request('http://localhost:3001'+url,{headers}));
+      };
+      assert.equal((await read(undefined,'')).status,404);
+      assert.equal((await read(undefined,token,'127.0.0.1:3000')).status,404);
+      assert.equal((await read(undefined,'','alphasetstudio.com.br')).status,404);
+      const full=await read();assert.equal(full.status,200);assert.equal(full.headers.get('accept-ranges'),'bytes');
+      assert.equal(full.headers.get('content-type'),'video/mp4');assert.equal(full.headers.get('content-length'),String(payload.length));
+      assert.deepEqual(Buffer.from(await full.arrayBuffer()),payload);
+      for(const [range,start,end] of [['bytes=0-1',0,1],['bytes=1048570-1048590',1048570,1048590],['bytes=-10',payload.length-10,payload.length-1],['bytes=2100100-',2100100,payload.length-1]]){
+        const part=await read(range);assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),`bytes ${start}-${end}/${payload.length}`);
+        assert.deepEqual(Buffer.from(await part.arrayBuffer()),payload.subarray(start,end+1));
+      }
+      const invalid=await read('bytes=9999999-');assert.equal(invalid.status,416);assert.equal(invalid.headers.get('content-range'),`bytes */${payload.length}`);
+      const before=(await client.query("SELECT content,version FROM site_configuration WHERE id='main'")).rows[0];
+      const item={title:'Slow motion',description:'',imageUrl:url,url:''};
+      const settings={...before.content,sportsWorkItems:JSON.stringify([{...item,title:'Foto',imageUrl:'/capa-corrida.jpg'},item])};
+      const save=value=>website.POST(request('site',{action:'settings',version:before.version,settings:value},false,token));
+      assert.equal((await save({...settings,sportsWorkItems:JSON.stringify([{...item,imageUrl:'/api/site/video?id='+randomUUID()}])})).status,400);
+      assert.equal((await save({...settings,sportsInstagramItems:JSON.stringify([{...item,url:'https://www.instagram.com/p/test/'}])})).status,400);
+      assert.equal((await save(settings)).status,200);
+      const preview=await (await website.GET(request('site',null,false,token))).json();
+      assert.deepEqual(JSON.parse(preview.settings.sportsWorkItems).map(row=>row.imageUrl),['/capa-corrida.jpg',url]);
+      assert.equal((await read(undefined,'','alphasetstudio.com.br')).status,404);
+      const auth=serviceAuthorization('a'.repeat(64),'b'.repeat(64));
+      const publicRead=new Request('https://backend.example/api/site/video',{headers:{authorization:'Bearer '+'b'.repeat(64)}});
+      assert.equal(auth(publicRead),'public');assert.equal(auth(new Request(publicRead,{method:'POST',body:'test'})),null);
+      assert.equal((await website.POST(request('site',{action:'settings',version:before.version+1,settings:before.content},false,token))).status,200);
+      await client.query('DELETE FROM site_video_assets WHERE id=$1',[id]);assert.equal((await read()).status,404);
     });
   } finally {
     await closeDb?.();

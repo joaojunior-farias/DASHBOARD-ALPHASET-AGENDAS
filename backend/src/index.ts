@@ -12,6 +12,7 @@ import * as session from "./session.js";
 import * as users from "./users.js";
 import * as securityDashboard from "./security-dashboard.js";
 import * as site from "./site.js";
+import * as siteVideo from "./site-video.js";
 import * as serverMonitoring from "./server-monitoring.js";
 import * as profile from "./profile.js";
 import { closeDb } from "./db/index.js";
@@ -33,6 +34,7 @@ const routes = new Map<string, { GET?: Handler; POST?: Handler }>([
   ["/api/seguranca", securityDashboard],
   ["/api/site", site],
   ["/api/site/imagem", { GET: site.imageGET }],
+  ["/api/site/video", siteVideo],
   ["/api/agenda", agenda],
   ["/api/calendario", calendar],
   ["/api/clientes", clients],
@@ -60,7 +62,7 @@ const server = serve({
     try {
       const actor = scope === "internal" && method === "POST" && requestSite(request.headers)?.kind === "dashboard"
         ? await activeAdminSession(readCookie(request, adminCookie)) : null;
-      const auditInput = actor ? await request.clone().json().catch(() => null) : null;
+      const auditInput = actor && request.headers.get("content-type")?.split(";")[0].trim() === "application/json" ? await request.clone().json().catch(() => null) : null;
       const response = await handle(request);
       if (actor && response.ok) {
         const known = ["album-bulk-update","catalog-save","calendar-save","calendar-remove","calendar-feature","calendar-artwork","create","update","save","settings","remove","publish","unpublish","close","audience","assign","selection","review","reply","reset","visibility","invite","permissions","sair"];

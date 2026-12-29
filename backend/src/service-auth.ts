@@ -7,7 +7,7 @@ export function serviceAuthorization(internal: string | undefined, publicRead: s
   if (same(authorization, "Bearer " + internal)) return "internal";
   if (same(authorization, "Bearer " + publicRead)) {
    const path = new URL(request.url).pathname;
-   if (request.method === "GET" && ["/api/site", "/api/site/imagem"].includes(path)) return "public";
+   if (request.method === "GET" && ["/api/site", "/api/site/imagem", "/api/site/video"].includes(path)) return "public";
   }
   return null;
  };

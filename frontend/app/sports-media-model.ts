@@ -4,6 +4,7 @@ export function workDescription(value: string) {
   return !value || value === "Corridas, desafios e conquistas que já passaram pelas nossas lentes. Um pouco do que vivemos junto de quem faz o esporte acontecer." ? updatedWorkDescription : value;
 }
 export function isWorkVideo(url: string) {
+  if (/^\/api\/site\/video\?id=[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(url)) return true;
   try {
     const parsed = new URL(url, "https://alphasetstudio.com.br");
     return parsed.protocol === "https:" && !parsed.username && !parsed.password && /\.(mp4|webm)$/i.test(parsed.pathname);

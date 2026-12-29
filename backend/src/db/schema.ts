@@ -7,6 +7,10 @@ export const siteAssets = pgTable("site_assets", {
   id: uuid("id").primaryKey(), mime: text("mime").notNull(), content: binary("content").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+export const siteVideoAssets = pgTable("site_video_assets", {
+  id: uuid("id").primaryKey(), mime: text("mime").notNull(), content: binary("content").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 export const siteEntries = pgTable("site_entries", {
   id: uuid("id").primaryKey(), segment: text("segment").$type<"sports" | "studio">().notNull(),
   title: text("title").notNull(), eventDate: date("event_date", { mode: "string" }).notNull(),

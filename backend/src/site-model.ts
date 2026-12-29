@@ -1,3 +1,5 @@
+import { siteVideoId } from "./site-video-model.js";
+
 export const defaultSiteSettings = {
   headline: "Dois universos. O mesmo olhar.",
   introduction: "Esporte, eventos e conteúdo para marcas. Escolha a Alpha Set que você quer conhecer.",
@@ -27,8 +29,13 @@ export const defaultSiteSettings = {
 };
 
 export const previewSettingKeys = ["sportsHeroTitle", "sportsHeroDescription", "sportsWorkTitle", "sportsWorkDescription", "sportsRegistrationUrl", "sportsArtworkUrl", "sportsBannerItems", "sportsWorkItems", "sportsInstagramItems", "sportsDemoEvents"] as const;
+export function effectiveSiteSettings(content: Record<string, string> | undefined, publicRead: boolean) {
+  const settings = { ...defaultSiteSettings, ...content };
+  if (publicRead) for (const key of previewSettingKeys) settings[key] = defaultSiteSettings[key];
+  return settings;
+}
 export type SiteVisualItem = { title: string; description: string; imageUrl: string; url: string };
-export function parseVisualItems(value: unknown, instagram = false, maxItems = 12): SiteVisualItem[] | null {
+export function parseVisualItems(value: unknown, instagram = false, maxItems = 12, allowVideo = false): SiteVisualItem[] | null {
   if (typeof value !== "string" || value.length > 20000) return null;
   let parsed: unknown;
   try { parsed = JSON.parse(value); } catch { return null; }
@@ -43,7 +50,7 @@ export function parseVisualItems(value: unknown, instagram = false, maxItems = 1
       fields[key] = input.trim();
     }
     if (!fields.title || !fields.imageUrl) return null;
-    if (!publicHttpsUrl(fields.imageUrl) && !/^\/api\/site\/imagem\?id=[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(fields.imageUrl) && fields.imageUrl !== "/capa-corrida.jpg") return null;
+    if (!publicHttpsUrl(fields.imageUrl) && !/^\/api\/site\/imagem\?id=[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(fields.imageUrl) && fields.imageUrl !== "/capa-corrida.jpg" && !(allowVideo && !instagram && siteVideoId(fields.imageUrl))) return null;
     if (fields.url && !publicHttpsUrl(fields.url)) return null;
     if (instagram && (!fields.url || !/^https:\/\/(www\.)?instagram\.com\/(p|reel|reels)\//i.test(fields.url))) return null;
     result.push(fields as SiteVisualItem);
