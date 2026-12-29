@@ -216,7 +216,6 @@
   line-height: 1.7;
 }
 
-.sport-artwork-event-mobile,
 .sport-artwork-mobile-label,
 .sport-artwork-preview > .sport-artwork-touch-hint {
   display: none;
@@ -224,6 +223,49 @@
 .sport-photo-picker strong > .sport-artwork-desktop-label {
   font: inherit;
   color: inherit;
+}
+/* O mesmo seletor pesquisável é usado no celular e no computador. */
+.sport-artwork-event-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 750;
+  margin-bottom: 10px;
+}
+.sport-artwork-event-picker {
+  display: block;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.sport-artwork-event-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--sp-line);
+  border-radius: 9px;
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  text-align: left;
+}
+.sport-artwork-event-button span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.sport-artwork-event-button strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sport-artwork-event-button time {
+  font-size: 11px;
+  color: var(--sp-muted);
+}
+.sport-artwork-event-button svg {
+  flex-shrink: 0;
 }
 .sport-artwork-event-dialog {
   width: min(520px, calc(100vw - 24px));
@@ -385,43 +427,15 @@
     padding: 10px;
     border-radius: 14px;
   }
-  .sport-artwork-event-mobile {
-    display: block;
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
-  .sport-artwork-event-button {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: 48px;
-    gap: 8px;
-    padding: 8px 10px;
-    border: 1px solid var(--sp-line);
-    border-radius: 9px;
-    background: var(--sp-bg);
-    color: var(--sp-ink);
-    text-align: left;
-  }
-  .sport-artwork-event-button span {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
+  .sport-artwork-event-label {
+    display: none;
   }
   .sport-artwork-event-button strong {
     font-size: 12px;
-    overflow-wrap: anywhere;
   }
   .sport-artwork-event-button time {
     font-size: 10px;
-    color: var(--sp-muted);
   }
-  .sport-artwork-event-button svg {
-    flex-shrink: 0;
-  }
-  .sport-artwork-tools > .sport-artwork-event-desktop,
   .sport-artwork-tools > .sport-artwork-range,
   .sport-artwork-desktop-label {
     display: none;

@@ -1,6 +1,6 @@
 "use client";
 import { ChevronDown, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { SiteCalendarEvent } from "@/features/public-site/shared/company-model";
 import { dateLabel } from "./sports-calendar-model";
 
@@ -10,7 +10,7 @@ const searchable = (value: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("pt-BR");
 
-/** O seletor móvel mostra quatro opções por vez e mantém todos os eventos pesquisáveis. */
+/** O seletor compartilhado entre celular e computador mostra quatro opções por vez e mantém todos os eventos pesquisáveis. */
 export function ArtworkEventPicker({
   events,
   selected,
@@ -20,14 +20,16 @@ export function ArtworkEventPicker({
   selected: SiteCalendarEvent;
   onSelect: (id: string) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null),
+    titleId = useId();
   const [query, setQuery] = useState(""),
     [limit, setLimit] = useState(4);
   const results = events.filter((event) =>
     searchable(`${event.title} ${dateLabel(event.eventDate)}`).includes(searchable(query.trim())),
   );
   return (
-    <div className="sport-artwork-event-mobile">
+    <div className="sport-artwork-event-picker">
+      <span className="sport-artwork-event-label">Evento</span>
       <button
         className="sport-artwork-event-button"
         aria-label="Selecionar evento"
@@ -47,13 +49,13 @@ export function ArtworkEventPicker({
       <dialog
         ref={dialog}
         className="sport-artwork-event-dialog"
-        aria-labelledby="artwork-event-dialog-title"
+        aria-labelledby={titleId}
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
       >
         <header>
-          <h2 id="artwork-event-dialog-title">Selecione o evento</h2>
+          <h2 id={titleId}>Selecione o evento</h2>
           <button aria-label="Fechar seleção de evento" onClick={() => dialog.current?.close()}>
             <X size={20} />
           </button>

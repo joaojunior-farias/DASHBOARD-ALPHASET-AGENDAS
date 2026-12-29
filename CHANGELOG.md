@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.5.1 — 2026-12-29
+
+- Calendário no computador em lista de cards retangulares, um abaixo do outro, com cartaz à esquerda e informações ao lado.
+- Melhor aproveitamento da largura e agrupamento dos dados, preservando o layout do celular.
+- Seleção de evento do Eu Vou em modal pesquisável também no computador, com nome, data e carregamento de mais eventos.
+
 ## 1.5.0 — 2026-12-29
 
 - Compartilhamento da arte Eu Vou como PNG com a foto aplicada, pelo menu do celular, incluindo WhatsApp.
