@@ -49,6 +49,7 @@ import "@/features/public-site/sports/styles/sports-calendar.css";
 import "@/features/public-site/sports/styles/sports-polish.css";
 import "@/features/public-site/sports/styles/sports-identity.css";
 import "@/features/public-site/sports/styles/sports-pages.css";
+import "@/features/public-site/sports/styles/sports-desktop.css";
 
 function Instagram({ size = 20 }: { size?: number }) {
   return (
@@ -440,7 +441,7 @@ export function SportsSite({
       <Link href={homeAnchor("#instagram")} onClick={() => setDrawer(false)}>
         Instagram
       </Link>
-      <Link href="/site">Voltar ao gestor</Link>
+      {homeUrl.startsWith("/site/previa") && <Link href="/site">Voltar ao gestor</Link>}
     </>
   );
 
@@ -464,13 +465,16 @@ export function SportsSite({
       >
         Pular para os eventos
       </a>
-      <header className="sport-header" data-reveal>
+      <header className="sport-header">
         <div>
           <Link href={homeAnchor("#inicio")} aria-label="Alpha Set Esporte, início">
             <img src="/alpha-set.png" alt="Alpha Set" width="145" height="58" />
           </Link>
           <span>FOTOGRAFIA & FILMES ESPORTIVOS</span>
         </div>
+        <nav className="sport-desktop-nav" aria-label="Navegação principal">
+          {navigation}
+        </nav>
         <button
           className="sport-menu-button"
           aria-label="Abrir menu"

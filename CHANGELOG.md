@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.6.2 — 2026-12-29
+
+- Barra de navegação aberta e fixa durante a rolagem no computador.
+- Destaques no desktop com cabeçalho e dados mais compactos, mantendo cartaz completo, informações e botões visíveis com menos rolagem.
+
 ## 1.6.1 — 2026-12-29
 
 - Identidade fixa do Esporte em tons escuros e laranja, com cards de destaque translúcidos e remoção da troca de tema.
