@@ -31,6 +31,7 @@ import {
   shiftMonth,
   upcomingRaces,
 } from "@/features/public-site/sports/sports-calendar-model";
+import { RaceEventShare } from "./sports-event-share";
 import { RacePoster } from "./sports-poster";
 const calendarUrl = "/site/previa/esporte/calendario";
 export { calendarUrl };
@@ -183,7 +184,10 @@ export function RaceCard({
             </Link>
           </div>
         )}
-        <Registration event={event} phone={phone} />
+        <div className="race-actions">
+          <Registration event={event} phone={phone} />
+          <RaceEventShare event={event} calendarPath={calendarPath} />
+        </div>
       </div>
     </article>
   );
@@ -447,6 +451,7 @@ export function RaceCalendar({
                     event={event}
                     phone={phone}
                     mobileHidden={index >= visible}
+                    calendarPath={`${homeUrl}/calendario`}
                   />
                 ))}
                 {races.length > visible && (
