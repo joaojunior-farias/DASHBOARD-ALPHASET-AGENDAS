@@ -511,6 +511,7 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
         ) : showTeamAccess ? (
           <section className="login-card team-access" aria-labelledby="team-access-title">
             <h2 id="team-access-title">{creatingAccount ? "Criar conta" : "Entrar na agenda"}</h2>
+            {creatingAccount && <p className="dialog-subtitle">Para criar sua conta, abra o convite individual enviado pela Alpha Set. O convite é válido por 48 horas e vinculado ao seu e-mail.</p>}
             {inviteError && <p className="form-error" role="alert">{inviteError}</p>}
             <TeamAccessForm key={creatingAccount ? "register" : "login"}
               creating={creatingAccount} signedIn={() => {
@@ -594,17 +595,19 @@ export function Agenda({ mode, initialEventId, initialPanel, closedOnly = false,
   );
 }
 
-export function CreateUserForm({ save }: { save: (username: string, password: string) => Promise<void> }) {
+export function CreateUserForm({ save }: { save: (username: string, password: string, fullAdmin: boolean) => Promise<void> }) {
   const { busy, error, submit } = useSubmit();
   return (
     <form method="post" onSubmit={(event) => void submit(event, (values) =>
-      save(String(values.get("username")), String(values.get("password")))
+      save(String(values.get("username")), String(values.get("password")), values.get("fullAdmin") === "on")
     )}>
       <h2 id="dialog-title">Criar usuário</h2>
-      <p className="dialog-subtitle">A conta terá acesso ao painel de eventos.</p>
+      <p className="dialog-subtitle">Cada pessoa usa sua própria conta e cadastra o próprio autenticador no primeiro acesso.</p>
       <div className="form-fields">
         <label>Usuário<input autoFocus name="username" autoComplete="off" autoCapitalize="none" required minLength={2} maxLength={80} /></label>
         <label>Senha<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>
+        <label className="audience-toggle"><input name="fullAdmin" type="checkbox" /> Administrador completo</label>
+        <p className="dialog-subtitle">Administrador completo pode gerenciar todas as áreas, incluindo usuários e segurança. Sem essa opção, a conta começa com Agenda e Clientes.</p>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="dialog-actions"><button className="button primary" disabled={busy}>{busy ? "Criando…" : "Criar usuário"} <Check size={18} /></button></div>

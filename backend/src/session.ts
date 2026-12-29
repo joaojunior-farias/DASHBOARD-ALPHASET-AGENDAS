@@ -1,6 +1,6 @@
 import {
   type AdminSession, adminCookie, adminSessionSeconds, masterUsername, newAdminSession,
-  activeAdminSession, usernameKey, verifyMasterPassword,
+  activeAdminSession, revokeAdminSession, hashToken, usernameKey, verifyMasterPassword,
 } from "./server/admin-session.js";
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "./db/index.js";
@@ -10,6 +10,9 @@ import { readCookie, writeCookie } from "./server/cookies.js";
 import { authenticateDashboardUser } from "./server/dashboard-users.js";
 import { passwordCredentials, validPassword } from "./server/passwords.js";
 
+import { beginSecondFactor, completeSecondFactor, clearChallenge } from "./server/mfa.js";
+import { audit, authAllowed, throttled } from "./server/security.js";
+
 function json(value: unknown, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
 }
@@ -18,7 +21,7 @@ export async function GET(request: Request) {
   const site = requestSite(request.headers);
   if (site?.kind !== "dashboard") return json({ error: "Página indisponível." }, 404);
   const session = await activeAdminSession(readCookie(request, adminCookie));
-  return json(session ? { signedIn: true, role: session.role } : { signedIn: false });
+  return json(session ? { signedIn: true, role: session.role, permissions: session.permissions } : { signedIn: false });
 }
 
 export async function POST(request: Request) {
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
   if (site?.kind !== "dashboard") return json({ error: "Página indisponível." }, 404);
   if (!acceptsJson(request.headers, site.origin)) return json({ error: "Solicitação inválida." }, 403);
 
-  let input: { action?: unknown; username?: unknown; password?: unknown; newPassword?: unknown };
+  let input: { action?: unknown; username?: unknown; password?: unknown; newPassword?: unknown; code?: unknown };
   try {
     const value: unknown = await request.json();
     if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -39,14 +42,18 @@ export async function POST(request: Request) {
 
   const result = json({ ok: true });
   if (input.action === "sair") {
+    await revokeAdminSession(readCookie(request, adminCookie));
+    await clearChallenge(request, result, site.origin);
     writeCookie(result, adminCookie, "", cookieOptions(site.origin, 0));
     return result;
   }
 
+  if (input.action === "verify-mfa") return completeSecondFactor(request, site.origin, input.code);
   const username = usernameKey(input.username);
   const { password, newPassword } = input;
-  const invalid = () => json({ error: "Usuário ou senha incorretos." }, 401);
+  const invalid = async () => { await audit("auth.failed", "account:" + hashToken(username || "invalid").slice(0,32)); return json({ error: "Usuário ou senha incorretos." }, 401); };
   if (!username || typeof password !== "string" || password.length > 256) return invalid();
+  if (!await authAllowed(request, username)) return throttled();
   let session: AdminSession;
   if (username === usernameKey(masterUsername())) {
     if (input.action === "trocar-senha" || !verifyMasterPassword(password)) return invalid();
@@ -74,6 +81,5 @@ export async function POST(request: Request) {
     }
     session = { role: "operator", subject: account.id, version };
   }
-  writeCookie(result, adminCookie, newAdminSession(session), cookieOptions(site.origin, adminSessionSeconds));
-  return result;
+  return beginSecondFactor(session, site.origin);
 }

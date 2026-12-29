@@ -1,17 +1,20 @@
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { requestSite } from "@/server/config";
-import { dashboardRole } from "@/server/dashboard-session";
+import { dashboardSession } from "@/server/dashboard-session";
+import { CompanyPage } from "./company-page";
 import { Agenda } from "./agenda";
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ evento?: string | string[]; novo?: string; link?: string; encerrados?: string; antigos?: string; concluidos?: string }> }) {
   const incoming = await headers();
   const site = requestSite(incoming);
   if (!site) notFound();
+  if (site.kind === "site") return <CompanyPage />;
   if (site.kind === "agenda") return <Agenda mode="photographer" />;
 
-  const role = await dashboardRole(incoming);
-  if (!role) redirect("/entrar");
+  const session = await dashboardSession(incoming);
+  if (!session) redirect("/entrar");
+  if (!session.permissions.includes("agenda")) redirect(session.permissions.includes("site") ? "/site" : "/clientes");
   const { evento, novo, link, encerrados, antigos, concluidos } = await searchParams;
   const initialEventId = typeof evento === "string" ? evento : undefined;
   const initialPanel = novo === "1" ? "event" : link === "1" ? "invite" : undefined;

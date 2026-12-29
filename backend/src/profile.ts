@@ -22,7 +22,7 @@ export async function GET(request: Request) {
   const [operator] = session.role === "operator" && !profile
     ? await db.select({ username: dashboardUsers.usernameKey }).from(dashboardUsers).where(eq(dashboardUsers.id, session.subject)) : [];
   const name = profile?.displayName ?? (session.role === "master" ? masterUsername() : operator?.username ?? "Usuário");
-  return json({ name, avatar: profile?.avatar ?? null, role: session.role, statuses });
+  return json({ name, avatar: profile?.avatar ?? null, role: session.role, permissions: session.permissions, statuses });
 }
 
 export async function POST(request: Request) {

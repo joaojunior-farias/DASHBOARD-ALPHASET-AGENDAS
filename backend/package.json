@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.13.0" },
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch dist/index.js",
     "build": "tsc",
@@ -12,10 +14,11 @@
     "db:local": "node --env-file-if-exists=.env scripts/postgres-local.mjs",
     "db:migrate": "node --env-file-if-exists=.env scripts/migrate.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test tests/event-lifecycle.test.mjs"
+    "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@hono/node-server": "^1.19.0",
+    "@hono/node-server": "2.1.11",
+    "cheerio": "1.1.2",
     "drizzle-orm": "0.45.2",
     "pg": "^8.16.0"
   },

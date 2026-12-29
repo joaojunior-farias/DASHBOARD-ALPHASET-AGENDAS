@@ -4,10 +4,11 @@ import { getDb } from "../db/index.js";
 import { dashboardUsers } from "../db/schema.js";
 import { matchesPassword, passwordCredentials } from "./passwords.js";
 
-export async function createDashboardUser(usernameKey: string, password: string) {
+export async function createDashboardUser(usernameKey: string, password: string, permissions: string[] = ["agenda", "clients"]) {
   const [created] = await getDb().insert(dashboardUsers).values({
     id: randomUUID(),
     usernameKey,
+    permissions,
     ...await passwordCredentials(password),
   }).onConflictDoNothing({ target: dashboardUsers.usernameKey }).returning({ id: dashboardUsers.id });
   return created?.id ?? null;
