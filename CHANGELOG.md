@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.4.0 — 2026-12-29
+
+- Publicação do Esporte pelo gestor, com retorno à tela de construção sem perder o conteúdo.
+- Rotas públicas de calendário, cartazes, artes Eu Vou e mídias dos eventos publicados.
+- Dados dos cards maiores, agrupados e com local completo, incluindo apresentação legível no celular.
+- Exemplos de eventos e Instagram restritos às prévias internas.
+
 ## 1.3.0 — 2026-12-29
 
 - Calendário esportivo com valor de kit e organizador opcionais.

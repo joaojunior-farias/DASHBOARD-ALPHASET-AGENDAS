@@ -1,6 +1,6 @@
 # Sistema Gestor - ALPHA SET
 
-Versão **1.3.0**. Plataforma de gestão da ALPHA SET: agenda de eventos e equipe, clientes, usuários, calendário, conteúdo do site, álbuns, artes e monitoramento.
+Versão **1.4.0**. Plataforma de gestão da ALPHA SET: agenda de eventos e equipe, clientes, usuários, calendário, conteúdo do site, álbuns, artes e monitoramento.
 
 O produto se chama **Sistema Gestor - ALPHA SET**. A agenda continua sendo um módulo; rotas, variáveis de ambiente e estruturas de banco existentes mantêm seus identificadores para preservar compatibilidade.
 
@@ -103,10 +103,16 @@ No gestor, em **Site → Calendário de eventos**, o valor do kit e o organizado
 
 O botão **Ver cartaz** abre a imagem completa, com opção **Baixar cartaz**. O download mantém o formato JPG, PNG ou WebP e funciona com imagens enviadas ou URLs HTTPS públicas (até 20 MB).
 
-As migrações `019_calendar_registration_details.sql` e `020_calendar_registration_closed.sql` adicionam os campos preservando os eventos existentes. Nesta implementação foram aplicadas **somente em desenvolvimento**. Antes de executar esta versão em outro ambiente, aplique as migrações no banco correspondente, seguindo **desenvolvimento → homologacao → main**. O comando local é `npm run local:db:migrate -- desenvolvimento` (ou `homologacao` para o ambiente correspondente), com a porta do túnel desse perfil livre.
+As migrações `019_calendar_registration_details.sql` e `020_calendar_registration_closed.sql` adicionam os campos preservando os eventos existentes. Foram aplicadas em **desenvolvimento e homologação**. O backend de homologação também executa migrações pendentes antes de cada deploy. Antes de promover a produção, confira sua etapa de migração e backup, seguindo **desenvolvimento → homologacao → main**. O comando local é `npm run local:db:migrate -- desenvolvimento` (ou `homologacao` para o ambiente correspondente), com a porta do túnel desse perfil livre.
 
 ### Molduras do Eu Vou
 
 As molduras precisam ser PNG com área transparente e medidas exatas: **Stories 1080 × 1920 (9:16)** e **Feed 1080 × 1350 (4:5)**. O sistema não adapta molduras fora dessas medidas. O erro aparece no próprio campo, informando as dimensões recebidas e as exigidas. Corrija o arquivo ou cancele aquele envio antes de salvar.
 
 Um envio válido mostra a prévia no painel. Clique em **Salvar Arte Eu Vou** para vincular as molduras ao evento; a confirmação aparece após o salvamento.
+
+### Publicar o site de Esporte
+
+Em **Gestão do Esporte → Apresentação e links**, marque **Site de Esporte publicado** e salve. O site completo fica disponível em `/esporte`, incluindo `/esporte/calendario` e `/esporte/eu-vou`. Somente eventos publicados e vigentes entram no calendário público. Rascunhos permanecem privados.
+
+Desmarque a mesma opção para voltar à tela de construção, sem excluir os eventos, álbuns ou molduras. A tela original permanece no componente `frontend/src/features/public-site/studio/company-construction.tsx`. A publicação do Esporte não publica Studio. Cada ambiente tem seu próprio banco e sua própria opção de publicação.

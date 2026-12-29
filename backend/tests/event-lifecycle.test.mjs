@@ -1135,6 +1135,146 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
         }
       },
     );
+    await t.test(
+      "publicação do Esporte libera só eventos publicados e suas mídias e permite voltar à construção",
+      async () => {
+        const poster = await import("../dist/modules/site/calendar/calendar-poster.routes.js");
+        const original = (
+          await client.query("SELECT content,version FROM site_configuration WHERE id='main'")
+        ).rows[0];
+        const previous = {
+          APP_ENV: process.env.APP_ENV,
+          SITE_PREVIEW_ENABLED: process.env.SITE_PREVIEW_ENABLED,
+        };
+        const ids = [],
+          assets = [];
+        try {
+          process.env.APP_ENV = "production";
+          process.env.SITE_PREVIEW_ENABLED = "false";
+          for (const published of [true, false]) {
+            const uploaded = await website.POST(
+              request("site", { action: "asset", image: transparentPng(1080, 1920) }),
+            );
+            const asset = (await uploaded.json()).url.split("=")[1];
+            assets.push(asset);
+            const id = randomUUID();
+            ids.push(id);
+            assert.equal(
+              (
+                await website.POST(
+                  request("site", {
+                    action: "calendar-save",
+                    id,
+                    version: 0,
+                    title: "Publicação de teste",
+                    eventDate: shift(1),
+                    gatheringTime: "",
+                    startTime: "19:30",
+                    location: "Caripi",
+                    city: "Barcarena",
+                    modality: "Corrida",
+                    distances: "3 km",
+                    whatsapp: "",
+                    registrationStatus: "closed",
+                    kitPriceCents: 4500,
+                    organizer: "Organizador",
+                    coverAssetId: asset,
+                    coverRemoteUrl: "",
+                    published,
+                  }),
+                )
+              ).status,
+              200,
+            );
+            assert.equal(
+              (
+                await website.POST(
+                  request("site", {
+                    action: "calendar-artwork",
+                    id,
+                    version: 1,
+                    artworkEnabled: true,
+                    storyAssetId: asset,
+                    feedAssetId: null,
+                  }),
+                )
+              ).status,
+              200,
+            );
+          }
+          let admin = await (await website.GET(request("site"))).json();
+          const savePublication = async (value) => {
+            const response = await website.POST(
+              request("site", {
+                action: "settings",
+                version: admin.version,
+                settings: { ...admin.settings, sportsPublished: value },
+              }),
+            );
+            if (response.ok) admin = await (await website.GET(request("site"))).json();
+            return response;
+          };
+          assert.equal((await savePublication("yes")).status, 400);
+          assert.equal((await savePublication("false")).status, 200);
+          assert.equal(
+            (await (await website.GET(publicRequest())).json()).calendarEvents,
+            undefined,
+          );
+          assert.equal(
+            (await website.imageGET(publicRequest("site/imagem?id=" + assets[0]))).status,
+            404,
+          );
+          assert.equal((await savePublication("true")).status, 200);
+          const data = await (await website.GET(publicRequest())).json();
+          assert.equal(data.settings.sportsPublished, "true");
+          assert.ok(
+            data.calendarEvents.some(
+              (e) => e.id === ids[0] && e.artworkEnabled && e.registrationStatus === "closed",
+            ),
+          );
+          assert.equal(
+            data.calendarEvents.some((e) => e.id === ids[1]),
+            false,
+          );
+          assert.equal(
+            (await website.imageGET(publicRequest("site/imagem?id=" + assets[0]))).status,
+            200,
+          );
+          assert.equal(
+            (await website.imageGET(publicRequest("site/imagem?id=" + assets[1]))).status,
+            404,
+          );
+          assert.equal((await poster.GET(publicRequest("site/cartaz?id=" + ids[0]))).status, 200);
+          assert.equal((await poster.GET(publicRequest("site/cartaz?id=" + ids[1]))).status, 404);
+          assert.equal((await savePublication("false")).status, 200);
+          assert.equal(
+            (await (await website.GET(publicRequest())).json()).calendarEvents,
+            undefined,
+          );
+          assert.equal(
+            (await website.imageGET(publicRequest("site/imagem?id=" + assets[0]))).status,
+            404,
+          );
+          assert.equal((await poster.GET(publicRequest("site/cartaz?id=" + ids[0]))).status, 404);
+          const retained = await client.query(
+            "SELECT count(*)::int AS n FROM site_calendar_events WHERE id=ANY($1::uuid[])",
+            [ids],
+          );
+          assert.equal(retained.rows[0].n, 2);
+        } finally {
+          await client.query(
+            "UPDATE site_configuration SET content=$1,version=$2 WHERE id='main'",
+            [JSON.stringify(original.content), original.version],
+          );
+          await client.query("DELETE FROM site_calendar_events WHERE id=ANY($1::uuid[])", [ids]);
+          await client.query("DELETE FROM site_assets WHERE id=ANY($1::uuid[])", [assets]);
+          for (const [key, value] of Object.entries(previous)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+          }
+        }
+      },
+    );
     await t.test("importador só consulta plataformas permitidas e extrai metadados", () => {
       assert.equal(permittedPreviewUrl("https://example.com/"), null);
       assert.equal(permittedPreviewUrl("https://banlek.com.evil.example/"), null);

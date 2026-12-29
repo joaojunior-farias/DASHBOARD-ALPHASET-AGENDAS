@@ -52,6 +52,14 @@ Para atualizar somente o schema de um ambiente de teste existente, use `npm run 
 
 O workflow `.github/workflows/validate.yml` executa versões, formatação, tipos, testes e build. Ele não contém credenciais nem copia bancos ou executa deploys por conta própria. O workflow `promotion-policy.yml` valida os dois caminhos de promoção: `desenvolvimento → homologacao` e `homologacao → main`. As proteções das branches exigem PR e checagens aprovadas quando habilitadas no GitHub. A pré-seleção do formulário Compare do GitHub pode continuar apontando para a branch padrão; confira a base antes de abrir o PR.
 
+## Migrações nos deploys
+
+O backend de homologação executa `npm --prefix backend run db:migrate` na etapa **Pre-deploy Command** da Railway. O comando aplica somente migrações pendentes, antes de iniciar a nova versão. Se falhar, o deploy deve ser interrompido. As migrações usam transação e um bloqueio compartilhado para impedir aplicação concorrente.
+
+Em 29/12/2026, as migrações 19 e 20 foram aplicadas em homologação para alinhar seu banco ao código 1.3.0. Os dados existentes foram preservados. A configuração está registrada em `ops/homologacao.plan.json`.
+
+Antes da promoção para `main`, confira separadamente a etapa de migração do backend de produção e o backup correspondente. A correção de homologação não alterou produção nem sua configuração.
+
 ## Homologação e Cloudflare
 
 Os serviços e parâmetros estão descritos em `ops/homologacao.plan.json`. Todos os domínios e variáveis pertencem somente a `homologacao`.
