@@ -30,9 +30,12 @@ export function upcomingRaces(events: SiteCalendarEvent[], today: string) {
     .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || eventOrder(a, b))
     .slice(0, 4);
 }
-export function monthRaces(events: SiteCalendarEvent[], month: string) {
+export function monthRaces(events: SiteCalendarEvent[], month: string, today = sportsToday()) {
   return events
-    .filter((event) => event.published && event.eventDate.startsWith(month + "-"))
+    .filter(
+      (event) =>
+        event.published && event.eventDate >= today && event.eventDate.startsWith(month + "-"),
+    )
     .sort(eventOrder);
 }
 export function isThisWeek(date: string, today: string) {
@@ -43,7 +46,21 @@ export function isThisWeek(date: string, today: string) {
   day.setUTCDate(day.getUTCDate() + 6);
   return date >= first && date <= day.toISOString().slice(0, 10);
 }
+export function kitPriceLabel(cents: number | null | undefined) {
+  if (cents == null) return "";
+  return cents === 0
+    ? "Gratuito"
+    : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100);
+}
+export function registrationLabel(event: SiteCalendarEvent) {
+  return event.registrationStatus === "soon"
+    ? "Inscrições em breve"
+    : event.registrationStatus === "closed"
+      ? "Inscrições encerradas"
+      : "Inscrições abertas";
+}
 export function calendarWhatsapp(phone: string, event: SiteCalendarEvent) {
+  if (event.registrationStatus === "soon" || event.registrationStatus === "closed") return null;
   const url = new URL(`https://wa.me/${event.whatsapp || phone}`);
   url.searchParams.set(
     "text",

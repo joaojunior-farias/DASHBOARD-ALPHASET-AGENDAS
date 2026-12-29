@@ -4,6 +4,8 @@ import {
   calendarExamples,
   calendarWhatsapp,
   isThisWeek,
+  kitPriceLabel,
+  registrationLabel,
   monthLabel,
   monthRaces,
   shiftMonth,
@@ -44,12 +46,12 @@ test("calendário separa meses e navega entre anos sem perder eventos", () => {
   assert.equal(shiftMonth("2028-03", -1), "2028-02");
   assert.match(monthLabel("2027-01"), /janeiro.*2027/);
   assert.deepEqual(
-    monthRaces(rows, "2026-12").map((row) => row.eventDate),
+    monthRaces(rows, "2026-12", "2026-12-26").map((row) => row.eventDate),
     ["2026-12-27", "2026-12-31"],
   );
-  assert.equal(monthRaces(rows, "2027-01").length, 1);
-  assert.equal(monthRaces(rows, "2027-03").length, 0);
-  assert.equal(monthRaces([{ ...rows[0], published: false }], "2026-12").length, 0);
+  assert.equal(monthRaces(rows, "2027-01", "2026-12-26").length, 1);
+  assert.equal(monthRaces(rows, "2027-03", "2026-12-26").length, 0);
+  assert.equal(monthRaces([{ ...rows[0], published: false }], "2026-12", "2026-12-26").length, 0);
   assert.equal(sportsToday(new Date("2026-12-27T02:59:00Z")), "2026-12-26");
 });
 
@@ -105,4 +107,38 @@ test("inscrição usa o WhatsApp específico do organizador quando informado", (
   assert.equal(url.pathname, "/5591999998888");
   assert.match(url.searchParams.get("text"), /Quero informações/);
   assert.equal(url.searchParams.get("text").includes("Alpha Set!"), false);
+});
+
+test("inscrições em breve e encerradas bloqueiam WhatsApp sem retirar o evento ou as artes", () => {
+  const base = { ...calendarExamples("2027-01-06")[0], demo: false, artworkEnabled: true };
+  for (const registrationStatus of ["soon", "closed"]) {
+    const event = { ...base, registrationStatus };
+    assert.equal(calendarWhatsapp("5591999998888", event), null);
+    assert.equal(monthRaces([event], "2027-01", "2027-01-07").length, 1);
+    assert.equal(upcomingRaces([event], "2027-01-07")[0].artworkEnabled, true);
+  }
+  assert.equal(registrationLabel({ ...base, registrationStatus: "soon" }), "Inscrições em breve");
+  assert.equal(
+    registrationLabel({ ...base, registrationStatus: "closed" }),
+    "Inscrições encerradas",
+  );
+  assert.ok(calendarWhatsapp("5591999998888", { ...base, registrationStatus: "open" }));
+  assert.equal(kitPriceLabel(null), "");
+  assert.equal(kitPriceLabel(undefined), "");
+  assert.equal(kitPriceLabel(0), "Gratuito");
+  assert.match(kitPriceLabel(12990), /129,90/);
+});
+test("evento fica até o fim do dia em Belém e some do site no dia seguinte, preservando o histórico", () => {
+  const event = { ...calendarExamples("2027-01-06")[0], startTime: "23:00", featured: true };
+  const before = sportsToday(new Date("2027-01-08T02:59:59.999Z"));
+  const after = sportsToday(new Date("2027-01-08T03:00:00.000Z"));
+  const events = [event];
+  assert.equal(before, "2027-01-07");
+  assert.equal(after, "2027-01-08");
+  assert.equal(monthRaces(events, "2027-01", before).length, 1);
+  assert.equal(upcomingRaces(events, before).length, 1);
+  assert.equal(monthRaces(events, "2027-01", after).length, 0);
+  assert.equal(upcomingRaces(events, after).length, 0);
+  assert.equal(events[0], event);
+  assert.equal(event.published, true);
 });

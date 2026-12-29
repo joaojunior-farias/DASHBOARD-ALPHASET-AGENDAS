@@ -18,12 +18,15 @@ import type { SiteCalendarEvent } from "@/features/public-site/shared/company-mo
 import {
   calendarWhatsapp,
   dateLabel,
+  kitPriceLabel,
+  registrationLabel,
   isThisWeek,
   monthLabel,
   monthRaces,
   shiftMonth,
   upcomingRaces,
 } from "@/features/public-site/sports/sports-calendar-model";
+import { RacePoster } from "./sports-poster";
 const calendarUrl = "/site/previa/esporte/calendario";
 export { calendarUrl };
 
@@ -52,17 +55,20 @@ function RaceCover({ event }: { event: SiteCalendarEvent }) {
         </div>
       )}
       {event.demo && <small className="race-example-label">Demonstração</small>}
+      {event.coverUrl && !failed && !event.demo && <RacePoster event={event} />}
     </div>
   );
 }
 function Registration({ event, phone }: { event: SiteCalendarEvent; phone: string }) {
+  const href = calendarWhatsapp(event.whatsapp || phone, event);
+  if (!href)
+    return (
+      <span className="race-registration race-registration-inactive">
+        {registrationLabel(event)}
+      </span>
+    );
   return (
-    <a
-      className="race-registration"
-      href={calendarWhatsapp(event.whatsapp || phone, event)}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
+    <a className="race-registration" href={href} target="_blank" rel="noopener noreferrer">
       Inscrever-se <ArrowUpRight size={17} />
     </a>
   );
@@ -132,6 +138,18 @@ export function RaceCard({
                 Percursos
               </dt>
               <dd>{event.distances}</dd>
+            </div>
+          )}
+          {event.organizer && (
+            <div>
+              <dt>Organizador</dt>
+              <dd>{event.organizer}</dd>
+            </div>
+          )}
+          {kitPriceLabel(event.kitPriceCents) && (
+            <div>
+              <dt>Kit</dt>
+              <dd>{kitPriceLabel(event.kitPriceCents)}</dd>
             </div>
           )}
         </dl>
@@ -300,7 +318,7 @@ export function RaceCalendar({
   homeUrl?: string;
 }) {
   const [month, setMonth] = useState(today.slice(0, 7)),
-    rows = monthRaces(events, month),
+    rows = monthRaces(events, month, today),
     title = monthLabel(month);
   return (
     <section className="race-calendar sport-orbit-section" aria-labelledby="race-calendar-title">
@@ -360,7 +378,9 @@ export function RaceCalendar({
           <p>Explore os outros meses para encontrar a sua próxima largada.</p>
         </div>
       )}
-      <p className="race-whatsapp-note">Inscrições e informações pelo WhatsApp da Alpha Set.</p>
+      <p className="race-whatsapp-note">
+        Inscrições pelo WhatsApp do organizador, quando estiverem abertas.
+      </p>
     </section>
   );
 }

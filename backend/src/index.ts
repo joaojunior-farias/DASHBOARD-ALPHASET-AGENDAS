@@ -17,6 +17,7 @@ import * as session from "./modules/auth/session.routes.js";
 import * as users from "./modules/users/users.routes.js";
 import * as securityDashboard from "./modules/security/security.routes.js";
 import * as site from "./modules/site/site.routes.js";
+import * as calendarPoster from "./modules/site/calendar/calendar-poster.routes.js";
 import * as siteVideo from "./modules/site/media/video.routes.js";
 import * as serverMonitoring from "./modules/monitoring/monitoring.routes.js";
 import * as profile from "./modules/profile/profile.routes.js";
@@ -47,6 +48,7 @@ const routes = new Map<string, { GET?: Handler; POST?: Handler }>([
   ["/api/seguranca", securityDashboard],
   ["/api/site", site],
   ["/api/site/imagem", { GET: site.imageGET }],
+  ["/api/site/cartaz", calendarPoster],
   ["/api/site/video", siteVideo],
   ["/api/agenda", agenda],
   ["/api/calendario", calendar],

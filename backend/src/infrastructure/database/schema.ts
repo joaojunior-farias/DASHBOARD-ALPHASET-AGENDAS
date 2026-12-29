@@ -61,6 +61,12 @@ export const siteCalendarEvents = pgTable("site_calendar_events", {
   modality: text("modality").notNull(),
   distances: text("distances").notNull(),
   whatsapp: text("whatsapp").notNull(),
+  kitPriceCents: integer("kit_price_cents"),
+  organizer: text("organizer").notNull().default(""),
+  registrationStatus: text("registration_status")
+    .$type<"open" | "soon" | "closed">()
+    .notNull()
+    .default("open"),
   coverAssetId: uuid("cover_asset_id").references(() => siteAssets.id),
   coverRemoteUrl: text("cover_remote_url").notNull().default(""),
   published: boolean("published").notNull().default(false),

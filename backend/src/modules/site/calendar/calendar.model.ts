@@ -22,6 +22,9 @@ export function calendarValues(input: Record<string, unknown>) {
   const startTime = text(input.startTime, 5),
     gatheringTime = text(input.gatheringTime, 5),
     whatsapp = text(input.whatsapp, 15);
+  const organizer = text(input.organizer ?? "", 140),
+    kitPriceCents = input.kitPriceCents === undefined ? null : input.kitPriceCents,
+    registrationStatus = input.registrationStatus ?? "open";
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const coverRemoteUrl = input.coverRemoteUrl === "" ? "" : publicHttpsUrl(input.coverRemoteUrl);
   const coverAssetId =
@@ -41,8 +44,18 @@ export function calendarValues(input: Record<string, unknown>) {
     !time.test(startTime) ||
     gatheringTime === null ||
     (gatheringTime && !time.test(gatheringTime)) ||
-    !whatsapp ||
-    !/^\d{10,15}$/.test(whatsapp) ||
+    organizer === null ||
+    (kitPriceCents !== null &&
+      (typeof kitPriceCents !== "number" ||
+        !Number.isSafeInteger(kitPriceCents) ||
+        kitPriceCents < 0 ||
+        kitPriceCents > 99999999)) ||
+    (registrationStatus !== "open" &&
+      registrationStatus !== "soon" &&
+      registrationStatus !== "closed") ||
+    whatsapp === null ||
+    (whatsapp !== "" && !/^\d{10,15}$/.test(whatsapp)) ||
+    (registrationStatus === "open" && !whatsapp) ||
     !validSiteDate(input.eventDate) ||
     typeof input.published !== "boolean" ||
     coverRemoteUrl === null ||
@@ -58,6 +71,9 @@ export function calendarValues(input: Record<string, unknown>) {
     startTime,
     gatheringTime,
     whatsapp,
+    organizer,
+    kitPriceCents: kitPriceCents as number | null,
+    registrationStatus: registrationStatus as "open" | "soon" | "closed",
     eventDate: input.eventDate,
     published: input.published,
     coverRemoteUrl,

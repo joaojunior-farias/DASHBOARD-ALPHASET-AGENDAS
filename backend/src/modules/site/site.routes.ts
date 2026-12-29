@@ -65,7 +65,7 @@ export async function GET(request: Request) {
   return json({
     settings,
     ...(admin || previewEnabled()
-      ? { instagram: await instagramFeed(), calendarEvents: await siteCalendarData() }
+      ? { instagram: await instagramFeed(), calendarEvents: await siteCalendarData(!admin) }
       : {}),
     version: configuration?.version ?? 0,
     siteUrl: process.env.SITE_URL || "https://alphasetstudio.com.br",

@@ -61,6 +61,9 @@ export type SiteCalendarEvent = {
   modality: string;
   distances: string;
   whatsapp: string;
+  kitPriceCents?: number | null;
+  organizer?: string;
+  registrationStatus?: "open" | "soon" | "closed";
   coverAssetId: string | null;
   coverRemoteUrl: string;
   coverUrl: string;

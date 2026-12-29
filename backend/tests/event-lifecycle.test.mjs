@@ -993,6 +993,148 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
         assert.equal((await (await website.GET(request("site"))).json()).calendarEvents.length, 4);
       },
     );
+    await t.test(
+      "calendário preserva opcionais, fecha e reabre inscrições, mantém histórico e baixa cartaz",
+      async () => {
+        const poster = await import("../dist/modules/site/calendar/calendar-poster.routes.js");
+        const upload = await website.POST(request("site", { action: "asset", image: png }));
+        const assetId = (await upload.json()).url.split("=")[1];
+        let row = {
+          action: "calendar-save",
+          id: randomUUID(),
+          version: 0,
+          title: "Corrida da família",
+          eventDate: current,
+          gatheringTime: "",
+          startTime: "23:00",
+          location: "Orla",
+          city: "Barcarena",
+          modality: "Corrida",
+          distances: "5 km",
+          whatsapp: "",
+          coverAssetId: assetId,
+          coverRemoteUrl: "",
+          published: true,
+          registrationStatus: "soon",
+          kitPriceCents: null,
+          organizer: "",
+        };
+        const post = (input) => website.POST(request("site", input));
+        for (const invalid of [
+          { kitPriceCents: -1 },
+          { kitPriceCents: 1.5 },
+          { kitPriceCents: "100" },
+          { organizer: "x".repeat(141) },
+          { registrationStatus: "other" },
+          { registrationStatus: "open" },
+          { whatsapp: "123" },
+        ])
+          assert.equal((await post({ ...row, ...invalid })).status, 400);
+        assert.equal((await post(row)).status, 200);
+        const saved = async () =>
+          (await (await website.GET(request("site"))).json()).calendarEvents.find(
+            (e) => e.id === row.id,
+          );
+        let event = await saved();
+        assert.equal(event.kitPriceCents, null);
+        assert.equal(event.organizer, "");
+        assert.equal(event.registrationStatus, "soon");
+        assert.equal(
+          (
+            await post({
+              action: "calendar-artwork",
+              id: row.id,
+              version: 1,
+              artworkEnabled: true,
+              storyAssetId: null,
+              feedAssetId: null,
+            })
+          ).status,
+          200,
+        );
+        row = {
+          ...row,
+          version: 2,
+          registrationStatus: "closed",
+          organizer: "Equipe Corrida",
+          kitPriceCents: 0,
+        };
+        assert.equal((await post(row)).status, 200);
+        event = await saved();
+        assert.equal(event.artworkEnabled, true);
+        // Um formulário antigo não apaga os campos novos ao salvar.
+        const legacy = { ...row, version: 3 };
+        delete legacy.organizer;
+        delete legacy.kitPriceCents;
+        delete legacy.registrationStatus;
+        assert.equal((await post(legacy)).status, 200);
+        event = await saved();
+        assert.equal(event.organizer, "Equipe Corrida");
+        assert.equal(event.kitPriceCents, 0);
+        assert.equal(event.registrationStatus, "closed");
+        assert.equal((await post({ ...row, version: 4, registrationStatus: "open" })).status, 400);
+        row = {
+          ...row,
+          version: 4,
+          registrationStatus: "open",
+          whatsapp: "5591999998888",
+          kitPriceCents: 12990,
+        };
+        assert.equal((await post(row)).status, 200);
+        event = await saved();
+        assert.equal(event.registrationStatus, "open");
+        assert.equal(event.kitPriceCents, 12990);
+        assert.equal(event.artworkEnabled, true);
+        const path = "site/cartaz?id=" + row.id;
+        let download = await poster.GET(request(path));
+        assert.equal(download.status, 200);
+        assert.equal(download.headers.get("content-type"), "image/png");
+        assert.match(
+          download.headers.get("content-disposition"),
+          /attachment; filename="cartaz-Corrida-da-familia.png"/,
+        );
+        assert.deepEqual(
+          Buffer.from(await download.arrayBuffer()),
+          Buffer.from(png.split(",")[1], "base64"),
+        );
+        assert.equal((await poster.GET(request(path, undefined, false, ""))).status, 404);
+        assert.equal((await poster.GET(publicRequest(path))).status, 404);
+        const previous = {
+          APP_ENV: process.env.APP_ENV,
+          SITE_PREVIEW_ENABLED: process.env.SITE_PREVIEW_ENABLED,
+        };
+        try {
+          process.env.APP_ENV = "development";
+          process.env.SITE_PREVIEW_ENABLED = "true";
+          assert.equal((await poster.GET(publicRequest(path))).status, 200);
+          let publicData = await (await website.GET(publicRequest())).json();
+          assert.equal(publicData.calendarEvents.find((e) => e.id === row.id).artworkEnabled, true);
+          await client.query("UPDATE site_calendar_events SET published=false WHERE id=$1", [
+            row.id,
+          ]);
+          assert.equal((await poster.GET(publicRequest(path))).status, 404);
+          await client.query(
+            "UPDATE site_calendar_events SET published=true,event_date=$2 WHERE id=$1",
+            [row.id, shift(-1)],
+          );
+          publicData = await (await website.GET(publicRequest())).json();
+          assert.equal(
+            publicData.calendarEvents.some((e) => e.id === row.id),
+            false,
+          );
+          assert.ok(await saved());
+          assert.equal((await saved()).artworkEnabled, true);
+          assert.equal((await poster.GET(publicRequest(path))).status, 404);
+          assert.equal((await poster.GET(request(path))).status, 200);
+        } finally {
+          for (const [key, value] of Object.entries(previous)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+          }
+          await client.query("DELETE FROM site_calendar_events WHERE id=$1", [row.id]);
+        }
+      },
+    );
     await t.test("importador só consulta plataformas permitidas e extrai metadados", () => {
       assert.equal(permittedPreviewUrl("https://example.com/"), null);
       assert.equal(permittedPreviewUrl("https://banlek.com.evil.example/"), null);
@@ -1035,7 +1177,11 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
         .join("; ");
     await t.test("credencial pública só autoriza leitura das rotas de publicação", () => {
       const auth = serviceAuthorization("a".repeat(64), "b".repeat(64));
-      for (const path of ["/api/site", "/api/site/imagem?id=" + randomUUID()])
+      for (const path of [
+        "/api/site",
+        "/api/site/imagem?id=" + randomUUID(),
+        "/api/site/cartaz?id=" + randomUUID(),
+      ])
         assert.equal(
           auth(
             new Request("https://api.test" + path, {

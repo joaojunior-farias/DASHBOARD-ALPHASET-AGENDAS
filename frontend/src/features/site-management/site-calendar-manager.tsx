@@ -11,12 +11,15 @@ import {
   Upload,
 } from "lucide-react";
 import { useState } from "react";
+import { useSportsToday } from "../public-site/sports/use-sports-today";
 import { apiRequest } from "@/lib/api-client";
 import { useSubmit } from "@/hooks/use-submit";
 import { Dialog } from "@/components/ui/dashboard-ui";
 import type { SiteCalendarEvent, SiteData } from "@/features/public-site/shared/company-model";
 import {
   dateLabel,
+  kitPriceLabel,
+  registrationLabel,
   sportsToday,
   upcomingRaces,
 } from "@/features/public-site/sports/sports-calendar-model";
@@ -34,15 +37,17 @@ export function SiteCalendarManager({
   const [editor, setEditor] = useState<SiteCalendarEvent | "new" | null>(null),
     [removing, setRemoving] = useState<SiteCalendarEvent | null>(null),
     [query, setQuery] = useState(""),
+    [period, setPeriod] = useState("all"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const today = sportsToday(),
+  const today = useSportsToday(sportsToday()),
     events = data.calendarEvents || [],
     upcoming = events.filter((e) => e.published && e.eventDate >= today),
     chosen = upcomingRaces(events, today);
   const filtered = events.filter(
     (e) =>
       (!highlights || (e.published && e.eventDate >= today)) &&
+      (period === "all" || (period === "completed" ? e.eventDate < today : e.eventDate >= today)) &&
       (e.title + " " + e.city)
         .toLocaleLowerCase("pt-BR")
         .includes(query.toLocaleLowerCase("pt-BR")),
@@ -76,7 +81,7 @@ export function SiteCalendarManager({
           <p>
             {highlights
               ? "Escolha até quatro eventos já cadastrados no calendário. Os escolhidos têm prioridade; as vagas restantes entram automaticamente pela data mais próxima. Eventos passados e rascunhos ficam fora dos destaques."
-              : "Cadastre as próximas corridas, pedais e competições. Cada evento tem seu próprio WhatsApp para receber as inscrições."}
+              : "Cadastre as próximas corridas, pedais e competições. Eventos concluídos permanecem neste histórico e saem do site à meia-noite após a data do evento, no horário de Belém."}
           </p>
         </div>
         <a
@@ -121,6 +126,19 @@ export function SiteCalendarManager({
           />
         </label>
         {!highlights && (
+          <label>
+            <select
+              aria-label="Filtrar histórico dos eventos"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value)}
+            >
+              <option value="all">Todos os eventos</option>
+              <option value="active">Atuais e futuros</option>
+              <option value="completed">Histórico · concluídos</option>
+            </select>
+          </label>
+        )}
+        {!highlights && (
           <button className="button primary" onClick={() => setEditor("new")}>
             <Plus size={17} />
             Criar evento
@@ -143,7 +161,11 @@ export function SiteCalendarManager({
                   <CalendarDays size={34} />
                 )}
                 <span className={event.published ? "site-published" : "site-draft"}>
-                  {event.published ? "Publicado na prévia" : "Rascunho"}
+                  {event.eventDate < today
+                    ? "Evento concluído"
+                    : event.published
+                      ? "Publicado na prévia"
+                      : "Rascunho"}
                 </span>
               </div>
               <div>
@@ -160,6 +182,11 @@ export function SiteCalendarManager({
                   {event.startTime}
                 </p>
                 <p>Percursos: {event.distances}</p>
+                <p>{registrationLabel(event)}</p>
+                {event.organizer && <p>Organizador: {event.organizer}</p>}
+                {kitPriceLabel(event.kitPriceCents) && (
+                  <p>Kit: {kitPriceLabel(event.kitPriceCents)}</p>
+                )}
                 {highlights ? (
                   <button
                     type="button"
@@ -259,6 +286,7 @@ function CalendarEventForm({
   const [id] = useState(() => event?.id || crypto.randomUUID());
   const [asset, setAsset] = useState<string | null>(event?.coverAssetId || null),
     [remote, setRemote] = useState(event?.coverRemoteUrl || ""),
+    [registrationStatus, setRegistrationStatus] = useState(event?.registrationStatus || "open"),
     [uploading, setUploading] = useState(false),
     [notice, setNotice] = useState("");
   async function upload(file?: File) {
@@ -296,6 +324,10 @@ function CalendarEventForm({
             city: f.get("city"),
             distances: f.get("distances"),
             whatsapp: String(f.get("whatsapp")).replace(/\D/g, ""),
+            organizer: f.get("organizer"),
+            kitPriceCents:
+              f.get("kitPrice") === "" ? null : Math.round(Number(f.get("kitPrice")) * 100),
+            registrationStatus,
             published: f.get("published") === "on",
             coverAssetId: asset,
             coverRemoteUrl: remote,
@@ -388,19 +420,56 @@ function CalendarEventForm({
             />
           </label>
         </div>
+        <div className="site-form-pair">
+          <label>
+            Valor do kit em R$ (opcional)
+            <input
+              name="kitPrice"
+              type="number"
+              min="0"
+              max="999999.99"
+              step="0.01"
+              placeholder="Não informado"
+              defaultValue={
+                event?.kitPriceCents == null ? "" : (event.kitPriceCents / 100).toFixed(2)
+              }
+            />
+            <small>Deixe em branco para não exibir o valor. Use 0 para kit gratuito.</small>
+          </label>
+          <label>
+            Organizador (opcional)
+            <input name="organizer" maxLength={140} defaultValue={event?.organizer} />
+          </label>
+        </div>
+        <label>
+          Situação das inscrições
+          <select
+            name="registrationStatus"
+            value={registrationStatus}
+            onChange={(e) => setRegistrationStatus(e.target.value as "open" | "soon" | "closed")}
+          >
+            <option value="open">Inscrições abertas</option>
+            <option value="soon">Inscrições em breve</option>
+            <option value="closed">Inscrições encerradas</option>
+          </select>
+          <small>
+            Em breve ou encerradas bloqueiam somente o WhatsApp. Você pode reabrir um novo lote a
+            qualquer momento; a arte Eu Vou continua disponível.
+          </small>
+        </label>
         <label>
           WhatsApp para inscrições
           <input
             name="whatsapp"
             type="tel"
-            required
+            required={registrationStatus === "open"}
             maxLength={25}
             placeholder="55 91 99999-9999"
             defaultValue={event?.whatsapp}
           />
           <small>
-            Informe o número do organizador com DDI e DDD. O botão Inscrever-se abre a conversa com
-            ele.
+            Informe DDI e DDD. Obrigatório somente com inscrições abertas, quando o botão
+            Inscrever-se abre a conversa.
           </small>
         </label>
         <fieldset className="site-cover-field">
