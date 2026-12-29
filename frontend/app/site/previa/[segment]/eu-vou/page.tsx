@@ -35,8 +35,9 @@ export default async function Page({ params }: { params: Promise<{ segment: stri
         <div>
           <strong>Prévia da Arte Eu Vou</strong>
           <p>
-            Artes configuradas na Gestão do Esporte. Os visitantes continuam vendo o site em
-            construção.
+            {data.settings.sportsPublished === "true"
+              ? "O site de Esporte está publicado. Conteúdos publicados no gestor também ficam disponíveis aos visitantes."
+              : "Prévia interna. O site de Esporte permanece com a tela de construção até sua publicação pelo gestor."}
           </p>
         </div>
         <Link href="/site">Voltar ao painel</Link>

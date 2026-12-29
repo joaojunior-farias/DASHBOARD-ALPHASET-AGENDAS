@@ -1,12 +1,17 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "../../../infrastructure/database/index.js";
-import { siteAssets, siteCalendarEvents } from "../../../infrastructure/database/schema.js";
+import {
+  siteAssets,
+  siteCalendarEvents,
+  siteConfiguration,
+} from "../../../infrastructure/database/schema.js";
 import { uuidPattern } from "../../agenda/agenda.model.js";
 import { adminCookie, validAdminSession } from "../../../shared/auth/admin-session.js";
 import { readCookie } from "../../../shared/http/cookies.js";
 import { requestSite } from "../../../shared/http/request-context.js";
 import { previewEnabled } from "../../../shared/environment/environment.js";
 import { todayInBelem } from "../../../shared/dates/event-dates.js";
+import { sportsSitePublished } from "../site.model.js";
 import { fetchRemotePoster, posterFilename, posterMime } from "./calendar-poster.service.js";
 export async function GET(request: Request) {
   const site = requestSite(request.headers),
@@ -18,7 +23,13 @@ export async function GET(request: Request) {
     site.kind === "dashboard" &&
     (await validAdminSession(readCookie(request, adminCookie), "site"));
   if (site.kind === "dashboard" && !admin) return unavailable();
-  if (!admin && !previewEnabled()) return unavailable();
+  if (!admin && !previewEnabled()) {
+    const [configuration] = await getDb()
+      .select({ content: siteConfiguration.content })
+      .from(siteConfiguration)
+      .where(eq(siteConfiguration.id, "main"));
+    if (!sportsSitePublished(configuration?.content)) return unavailable();
+  }
   const [event] = await getDb()
     .select()
     .from(siteCalendarEvents)

@@ -26,13 +26,9 @@ export async function CompanyPage({
       </main>
     );
   const data = (await response.json()) as SiteData;
-  if (isTestPreview() && section !== "home") {
-    return section === "sports" ? (
-      <SportsSite data={data} today={sportsToday()} preview={false} />
-    ) : (
-      <CompanySite section="studio" data={data} />
-    );
-  }
+  if (section === "sports" && (isTestPreview() || data.settings.sportsPublished === "true"))
+    return <SportsSite data={data} today={sportsToday()} preview={false} />;
+  if (isTestPreview() && section === "studio") return <CompanySite section="studio" data={data} />;
   return section === "home" ? (
     <CompanyHome settings={data.settings} />
   ) : (

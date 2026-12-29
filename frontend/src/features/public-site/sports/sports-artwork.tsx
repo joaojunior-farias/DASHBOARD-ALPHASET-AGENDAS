@@ -38,7 +38,13 @@ function useArtImage(url: string) {
   }, [url]);
   return { image, error };
 }
-export function SportsArtwork({ events }: { events: SiteCalendarEvent[] }) {
+export function SportsArtwork({
+  events,
+  homeUrl = "/site/previa/esporte",
+}: {
+  events: SiteCalendarEvent[];
+  homeUrl?: string;
+}) {
   const choices = events.filter((e) => e.published && e.artworkEnabled && !e.demo),
     [id, setId] = useState(choices[0]?.id || ""),
     [format, setFormat] = useState<ArtworkFormat>("story"),
@@ -235,7 +241,7 @@ export function SportsArtwork({ events }: { events: SiteCalendarEvent[] }) {
   return (
     <section className="sport-artwork sport-orbit-section" id="sport-artwork">
       <SportsOrbits side="left" follow />
-      <Link className="race-back" href="/site/previa/esporte">
+      <Link className="race-back" href={homeUrl}>
         <ArrowLeft size={17} />
         Voltar ao Esporte
       </Link>

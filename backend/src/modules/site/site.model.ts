@@ -6,6 +6,7 @@ export const defaultSiteSettings = {
     "Esporte, eventos e conteúdo para marcas. Escolha a Alpha Set que você quer conhecer.",
   about:
     "A Alpha Set atua com fotografia e filmes em Barcarena e região. Nosso trabalho se divide entre coberturas esportivas, eventos e ensaios em estúdio.",
+  sportsPublished: "false",
   sportsTitle: "Seu esforço. Nosso olhar.",
   sportsDescription:
     "Corridas, ciclismo, treinos e outras coberturas esportivas. Escolha o evento e encontre seus registros.",
@@ -34,6 +35,9 @@ export const defaultSiteSettings = {
   sportsDemoEvents: "true",
 };
 
+export function sportsSitePublished(content: Record<string, string> | undefined) {
+  return content?.sportsPublished === "true";
+}
 export const previewSettingKeys = [
   "sportsHeroTitle",
   "sportsHeroDescription",

@@ -16,6 +16,7 @@ import { readCookie } from "../../shared/http/cookies.js";
 import {
   defaultSiteSettings,
   effectiveSiteSettings,
+  sportsSitePublished,
   parseVisualItems,
   platformFor,
   publicHttpsUrl,
@@ -61,10 +62,11 @@ export async function GET(request: Request) {
       desc(siteEntries.eventDate),
       asc(siteEntries.id),
     );
-  const settings = effectiveSiteSettings(configuration?.content, !admin && !previewEnabled());
+  const sportsAvailable = previewEnabled() || sportsSitePublished(configuration?.content);
+  const settings = effectiveSiteSettings(configuration?.content, !admin && !sportsAvailable);
   return json({
     settings,
-    ...(admin || previewEnabled()
+    ...(admin || sportsAvailable
       ? { instagram: await instagramFeed(), calendarEvents: await siteCalendarData(!admin) }
       : {}),
     version: configuration?.version ?? 0,
@@ -195,9 +197,12 @@ export async function POST(request: Request) {
         settings[key] = JSON.stringify(items);
         continue;
       }
-      if (key === "sportsDemoEvents") {
+      if (key === "sportsDemoEvents" || key === "sportsPublished") {
         if (value !== "true" && value !== "false")
-          return json({ error: "Escolha se deseja mostrar exemplos na prévia." }, 400);
+          return json(
+            { error: "Confira as opções de publicação do site e de exemplos na prévia." },
+            400,
+          );
       } else if (optionalLinks.includes(key)) {
         if (value && !publicHttpsUrl(value))
           return json({ error: "Use links HTTPS válidos." }, 400);
@@ -382,42 +387,46 @@ export async function imageGET(request: Request) {
     site.kind === "dashboard" &&
     (await validAdminSession(readCookie(request, adminCookie), "site"));
   let previewAsset = false;
-  if (site.kind === "site" && previewEnabled()) {
+  if (site.kind === "site") {
     const [stored] = await getDb()
       .select({ content: siteConfiguration.content })
       .from(siteConfiguration)
       .where(eq(siteConfiguration.id, "main"));
-    const settings = effectiveSiteSettings(stored?.content, false);
-    previewAsset = ["sportsBannerItems", "sportsWorkItems", "sportsInstagramItems"].some((key) => {
-      try {
-        const items = JSON.parse(settings[key as keyof typeof settings]);
-        return (
-          Array.isArray(items) &&
-          items.some((item) => item.imageUrl === `/api/site/imagem?id=${id}`)
-        );
-      } catch {
-        return false;
-      }
-    });
-    if (!previewAsset) {
-      previewAsset = Boolean(
-        (
-          await getDb()
-            .select({ id: siteCalendarEvents.id })
-            .from(siteCalendarEvents)
-            .where(
-              and(
-                eq(siteCalendarEvents.published, true),
-                or(
-                  eq(siteCalendarEvents.coverAssetId, id),
-                  eq(siteCalendarEvents.storyAssetId, id),
-                  eq(siteCalendarEvents.feedAssetId, id),
-                ),
-              ),
-            )
-            .limit(1)
-        ).length,
+    if (previewEnabled() || sportsSitePublished(stored?.content)) {
+      const settings = effectiveSiteSettings(stored?.content, false);
+      previewAsset = ["sportsBannerItems", "sportsWorkItems", "sportsInstagramItems"].some(
+        (key) => {
+          try {
+            const items = JSON.parse(settings[key as keyof typeof settings]);
+            return (
+              Array.isArray(items) &&
+              items.some((item) => item.imageUrl === `/api/site/imagem?id=${id}`)
+            );
+          } catch {
+            return false;
+          }
+        },
       );
+      if (!previewAsset) {
+        previewAsset = Boolean(
+          (
+            await getDb()
+              .select({ id: siteCalendarEvents.id })
+              .from(siteCalendarEvents)
+              .where(
+                and(
+                  eq(siteCalendarEvents.published, true),
+                  or(
+                    eq(siteCalendarEvents.coverAssetId, id),
+                    eq(siteCalendarEvents.storyAssetId, id),
+                    eq(siteCalendarEvents.feedAssetId, id),
+                  ),
+                ),
+              )
+              .limit(1)
+          ).length,
+        );
+      }
     }
   }
   if (

@@ -302,7 +302,15 @@ export function SportsSite({
     infoDialog = useRef<HTMLDialogElement>(null),
     instagramTrack = useRef<HTMLDivElement>(null);
   const configuredWorks = visualItems(s.sportsWorkItems);
-  const works = configuredWorks.length ? configuredWorks.slice(0, 15) : previewWorkItems(data);
+  const examples = preview && s.sportsPublished !== "true";
+  const works = configuredWorks.length
+    ? configuredWorks.slice(0, 15)
+    : examples
+      ? previewWorkItems(data)
+      : data.entries
+          .filter((e) => e.published && e.segment === "sports" && e.coverUrl)
+          .slice(0, 15)
+          .map((e) => ({ title: e.title, imageUrl: e.coverUrl, description: "", url: "" }));
   const manualPosts = visualItems(s.sportsInstagramItems).map((item, index) => ({
     id: `manual-${index}`,
     caption: item.description || item.title,
@@ -314,16 +322,18 @@ export function SportsSite({
     ? data.instagram.posts
     : manualPosts.length
       ? manualPosts
-      : samplePosts;
-  const illustration = !data.instagram?.posts.length && !manualPosts.length;
-  const events = sportsEvents(data.entries, s.sportsDemoEvents !== "false").filter((entry) =>
-    matchesAlbum(entry, query, eventDate, platform),
+      : examples
+        ? samplePosts
+        : [];
+  const illustration = examples && !data.instagram?.posts.length && !manualPosts.length;
+  const events = sportsEvents(data.entries, examples && s.sportsDemoEvents !== "false").filter(
+    (entry) => matchesAlbum(entry, query, eventDate, platform),
   );
   const publishedCalendar = (data.calendarEvents || []).filter(
     (event) => event.published && event.eventDate >= today,
   );
   const calendarEvents =
-    data.calendarEvents === undefined ? calendarExamples(today) : publishedCalendar;
+    data.calendarEvents === undefined && examples ? calendarExamples(today) : publishedCalendar;
   const homeUrl = preview ? "/site/previa/esporte" : "/esporte";
   const calendarUrl = `${homeUrl}/calendario`;
   const homeAnchor = (anchor: string) => (page === "home" ? anchor : homeUrl + anchor);
@@ -503,7 +513,7 @@ export function SportsSite({
       </dialog>
       <main className="sport-main" id="inicio">
         {page === "artwork" ? (
-          <SportsArtwork events={calendarEvents} />
+          <SportsArtwork events={calendarEvents} homeUrl={homeUrl} />
         ) : page === "calendar" ? (
           <RaceCalendar events={calendarEvents} today={today} phone={phone} homeUrl={homeUrl} />
         ) : (
@@ -724,7 +734,7 @@ export function SportsSite({
               <WorkCarousel
                 items={works}
                 reducedMotion={reduceMotion}
-                illustrative={!configuredWorks.length}
+                illustrative={examples && !configuredWorks.length}
               />
             </section>
 
@@ -938,7 +948,7 @@ export function SportsSite({
           <X size={23} />
         </button>
         <Camera size={35} />
-        <h2 id="sport-info-title">Prévia Alpha Set</h2>
+        <h2 id="sport-info-title">{preview ? "Prévia Alpha Set" : "Alpha Set Esporte"}</h2>
         <p>{notice}</p>
         <button
           className="sport-info-ok"

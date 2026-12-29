@@ -2,6 +2,7 @@ export type SiteSettings = {
   headline: string;
   introduction: string;
   about: string;
+  sportsPublished: string;
   sportsTitle: string;
   sportsDescription: string;
   studioTitle: string;

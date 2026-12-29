@@ -486,6 +486,9 @@ function SettingsForm({
           const settings = {
             ...data.settings,
             ...Object.fromEntries(settingsFields.map(([key]) => [key, fields.get(key)])),
+            ...(segment === "sports"
+              ? { sportsPublished: fields.get("sportsPublished") === "on" ? "true" : "false" }
+              : {}),
           };
           await apiRequest({ action: "settings", version: data.version, settings }, "/api/site");
           await reload();
@@ -498,6 +501,24 @@ function SettingsForm({
         Os dados desta área são independentes da outra gestão. Os campos de WhatsApp usam o número
         principal quando ficam vazios.
       </p>
+      {segment === "sports" && (
+        <fieldset className="site-cover-field">
+          <legend>Publicação do Esporte</legend>
+          <label className="site-check">
+            <input
+              type="checkbox"
+              name="sportsPublished"
+              defaultChecked={data.settings.sportsPublished === "true"}
+            />
+            Site de Esporte publicado
+          </label>
+          <small>
+            Marcado: os visitantes acessam o site completo em /esporte. Desmarcado: a tela de
+            construção volta a aparecer. O conteúdo cadastrado é preservado. Salve a apresentação
+            para aplicar.
+          </small>
+        </fieldset>
+      )}
       <div className="site-settings-grid">
         {settingsFields.map(([key, label, multiline, optional]) => (
           <label key={key}>
