@@ -406,3 +406,6 @@ button.count:hover { border-color: currentColor; }
   .registration-actions { width: 100%; }
   .registration-actions .button { flex: 1; }
 }
+
+.dashboard-nav-group{min-width:0}.dashboard-nav-group>h2{margin:9px 0 3px}.dashboard-nav-group:not(:first-child)>h2{margin-top:13px}.dashboard-nav .dashboard-group-toggle{display:flex;justify-content:space-between;gap:8px;align-items:center;width:100%;min-height:38px;padding:8px;font-size:12px;font-weight:750;color:var(--muted);cursor:pointer}.dashboard-group-toggle svg{flex-shrink:0;transform:rotate(-90deg);transition:transform .18s ease}.dashboard-group-toggle svg.expanded{transform:rotate(0deg)}.dashboard-group-links{display:grid;gap:3px}.dashboard-group-links[hidden]{display:none}.dashboard-nav .dashboard-group-links>a{margin:0}.dashboard-group-links>details a{margin-left:13px}
+@media(prefers-reduced-motion:reduce){.dashboard-group-toggle svg{transition:none}}

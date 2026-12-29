@@ -1,13 +1,13 @@
 "use client";
 
-import { Shield, Globe, Camera, Clapperboard, Archive, CalendarDays, History, Link2, Menu, Plus, Settings, Users } from "lucide-react";
+import { ChevronDown, Activity, Shield, Globe, Camera, Clapperboard, Archive, CalendarDays, History, Link2, Menu, Plus, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest, Dialog, LogoutButton, TeamMark, useSubmit } from "./agenda-ui";
 
 type WorkStatus = { id: string; name: string; code?: string | null; color: string | null };
 type Profile = { name: string; avatar: string | null; role: "master" | "operator"; permissions: string[]; statuses: WorkStatus[] };
-type Area = "security" | "site" | "site-sports" | "site-studio" | "team" | "closed" | "completed" | "calendar" | "settings" | "users" | "clients";
+type Area = "monitoring" | "security" | "site" | "site-sports" | "site-studio" | "team" | "closed" | "completed" | "calendar" | "settings" | "users" | "clients";
 
 export function DashboardShell({ area, statusId, statuses, createCard, showAgendaLink, children }: {
   area: Area; statusId?: string; statuses?: WorkStatus[]; createCard?: () => void; showAgendaLink?: () => void; children: React.ReactNode;
@@ -45,7 +45,7 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
             onClick={() => setMenuOpen(!menuOpen)}><Menu size={18} /> Menu</button>
         </div>
         <nav className={menuOpen ? "dashboard-nav open" : "dashboard-nav"} id="dashboard-navigation" aria-label="Menu do dashboard">
-          {allowed("agenda") && <><h2>Gestão da equipe</h2>
+          {allowed("agenda") && <NavGroup id="team" label="Gestão da equipe" active={["team","closed","completed"].includes(area)}>
           <Link href="/" aria-current={area === "team" ? "page" : undefined}><Users size={17} /> Cards da equipe</Link>
           {createCard ? <button onClick={() => { setMenuOpen(false); createCard(); }}><Plus size={17} /> Novo card</button>
             : <Link href="/?novo=1"><Plus size={17} /> Novo card</Link>}
@@ -54,13 +54,14 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
           {showAgendaLink ? <button onClick={() => { setMenuOpen(false); showAgendaLink(); }}><Link2 size={17} /> Link da agenda</button>
             : <Link href="/?link=1"><Link2 size={17} /> Link da agenda</Link>}
 
-          </>}
-          {allowed("site") && <><h2>Gestor do site</h2>
+          </NavGroup>}
+          {allowed("site") && <NavGroup id="site" label="Gestor do site" active={area.startsWith("site")}>
           <Link href="/site" aria-current={area === "site" ? "page" : undefined}><Globe size={17} /> Prévias do site</Link>
           <Link href="/site/esporte" aria-current={area === "site-sports" ? "page" : undefined}><Camera size={17} /> Gestão do Esporte</Link>
           <Link href="/site/studio" aria-current={area === "site-studio" ? "page" : undefined}><Clapperboard size={17} /> Gestão do Studio</Link>
-          </>}
-          {allowed("agenda") && <><h2>Gestão de trabalho</h2>
+          </NavGroup>}
+          {(allowed("agenda")||allowed("clients")||allowed("admin")) && <NavGroup id="work" label="Gestão de trabalho" active={["calendar","settings","clients","security","users","monitoring"].includes(area)}>
+          {allowed("agenda") && <>
           <Link href="/calendario" aria-current={area === "calendar" && !statusId ? "page" : undefined}><CalendarDays size={17} /> Calendário</Link>
           <details open={Boolean(statusId)}>
             <summary>Eventos por status</summary>
@@ -73,12 +74,21 @@ export function DashboardShell({ area, statusId, statuses, createCard, showAgend
           {allowed("agenda") && <Link href="/calendario?configuracoes=1" aria-current={area === "settings" ? "page" : undefined}><Settings size={17} /> Configurações</Link>}
           {allowed("admin") && <Link href="/seguranca" aria-current={area === "security" ? "page" : undefined}><Shield size={17} /> Segurança</Link>}
           {allowed("admin") && <Link href="/usuarios" aria-current={area === "users" ? "page" : undefined}><Users size={17} /> Usuários</Link>}
+          {allowed("admin") && <Link href="/monitoramento-servidor" aria-current={area === "monitoring" ? "page" : undefined}><Activity size={17}/>Monitoramento do servidor</Link>}
+          </NavGroup>}
         </nav>
       </aside>
       <div className="dashboard-body">{children}</div>
       {editing && profile && <Dialog close={() => setEditing(false)}><ProfileForm profile={profile} save={saveProfile} /></Dialog>}
     </div>
   );
+}
+
+function NavGroup({id,label,active,children}:{id:string;label:string;active:boolean;children:React.ReactNode}){
+  const [open,setOpen]=useState(true);
+  useEffect(()=>{try{const saved=localStorage.getItem(`alpha-sidebar-${id}`);setOpen(active||saved!=="closed")}catch{}},[id,active]);
+  function toggle(){setOpen(value=>{try{localStorage.setItem(`alpha-sidebar-${id}`,value?"closed":"open")}catch{}return !value})}
+  return <section className="dashboard-nav-group"><h2><button type="button" className="dashboard-group-toggle" aria-expanded={open} aria-controls={`dashboard-group-${id}`} onClick={toggle}><span>{label}</span><ChevronDown size={15} className={open?"expanded":""} aria-hidden="true"/></button></h2><div id={`dashboard-group-${id}`} className="dashboard-group-links" hidden={!open}>{children}</div></section>;
 }
 
 function Avatar({ name, avatar }: { name: string; avatar: string | null }) {

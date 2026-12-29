@@ -12,6 +12,7 @@ import * as session from "./session.js";
 import * as users from "./users.js";
 import * as securityDashboard from "./security-dashboard.js";
 import * as site from "./site.js";
+import * as serverMonitoring from "./server-monitoring.js";
 import * as profile from "./profile.js";
 import { closeDb } from "./db/index.js";
 
@@ -28,6 +29,7 @@ function error(message: string, status: number) {
 
 type Handler = (request: Request) => Response | Promise<Response>;
 const routes = new Map<string, { GET?: Handler; POST?: Handler }>([
+  ["/api/monitoramento",serverMonitoring],
   ["/api/seguranca", securityDashboard],
   ["/api/site", site],
   ["/api/site/imagem", { GET: site.imageGET }],

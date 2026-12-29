@@ -124,6 +124,16 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
     const operatorId = randomUUID();
     await client.query("INSERT INTO dashboard_users(id,username_key,password_salt,password_hash) VALUES($1,'operador_teste','00','00')", [operatorId]);
     const operatorCookie = `alpha_set_admin=${await newAdminSession({ role: "operator", subject: operatorId, version: 1 })}`;
+    await t.test("monitoramento exige host do dashboard e permissão administrativa", async () => {
+      const monitor = await import('../dist/server-monitoring.js');
+      assert.equal((await monitor.GET(request('monitoramento', null, true))).status,404);
+      assert.equal((await monitor.GET(request('monitoramento', null, false, ''))).status,401);
+      assert.equal((await monitor.GET(request('monitoramento', null, false, operatorCookie))).status,403);
+      const response=await monitor.GET(request('monitoramento'));
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get('cache-control'),'private, no-store');
+      assert.equal((await response.json()).status,'not_configured');
+    });
     const restrictedCard = await seedCard(current, undefined, false);
     await t.test("fotógrafo restrito não vê publicações gerais nem acessa por ID", async () => {
       const list = await (await agenda.GET(request("agenda", null, true, guestCookie))).json();
@@ -342,7 +352,7 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
     await t.test('credencial pública só autoriza leitura das duas rotas de publicação', () => {
       const auth = serviceAuthorization('a'.repeat(64), 'b'.repeat(64));
       for (const path of ['/api/site', '/api/site/imagem?id=' + randomUUID()]) assert.equal(auth(new Request('https://api.test' + path, { headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })), 'public');
-      for (const [path, method] of [['/api/agenda','GET'],['/api/usuarios','GET'],['/api/site','POST'],['/api/seguranca','GET']]) assert.equal(auth(new Request('https://api.test' + path, { method, headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })), null);
+      for (const [path, method] of [['/api/agenda','GET'],['/api/usuarios','GET'],['/api/site','POST'],['/api/seguranca','GET'],['/api/monitoramento','GET']]) assert.equal(auth(new Request('https://api.test' + path, { method, headers: { authorization: 'Bearer ' + 'b'.repeat(64) } })), null);
       assert.throws(() => serviceAuthorization('a'.repeat(64), 'a'.repeat(64)));
       assert.equal(auth(new Request('https://api.test/api/agenda', { headers: { authorization: 'Bearer ' + 'a'.repeat(64) } })), 'internal');
     });

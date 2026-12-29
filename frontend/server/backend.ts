@@ -1,6 +1,6 @@
 import { requestSite } from "./config";
 
-type Endpoint = "/api/seguranca" | "/api/site" | "/api/site/imagem" | "/api/clientes" | "/api/agenda" | "/api/calendario" | "/api/sessao" | "/api/usuarios" | "/api/fotografos" | "/api/perfil";
+type Endpoint = "/api/monitoramento" | "/api/seguranca" | "/api/site" | "/api/site/imagem" | "/api/clientes" | "/api/agenda" | "/api/calendario" | "/api/sessao" | "/api/usuarios" | "/api/fotografos" | "/api/perfil";
 type HeadersReader = Pick<Headers, "get">;
 
 function proxyError(message: string, status: number) {
@@ -68,7 +68,7 @@ export async function callBackend(incoming: HeadersReader, endpoint: Endpoint, b
       body,
       cache: "no-store",
       redirect: "error",
-      signal: AbortSignal.timeout(endpoint === "/api/site" ? 40_000 : 12_000),
+      signal: AbortSignal.timeout(endpoint === "/api/site" || endpoint === "/api/monitoramento" ? 40_000 : 12_000),
     });
     const responseHeaders = new Headers({ "Cache-Control": "private, no-store" });
     const contentType = upstream.headers.get("content-type");
