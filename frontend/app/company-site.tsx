@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SiteUniverseInvite } from "./site-universe-invite";
 import { ArrowDown, ArrowUpRight, Camera, Check, ExternalLink, Menu, Search, Share2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SiteData, SiteEntry } from "./company-model";
@@ -53,7 +54,7 @@ export function CompanySite({ data, section, preview = false }: { data: SiteData
       : <div className="company-empty"><Camera size={32} strokeWidth={1.4} /><h3>{query || filter !== "Todos" ? "Nenhuma galeria encontrada" : "As histórias continuam por aqui."}</h3><p>{query || filter !== "Todos" ? "Tente outro nome, cidade ou filtro." : "Enquanto preparamos novas galerias, explore nosso trabalho nas plataformas abaixo."}</p>{(query || filter !== "Todos") && <button onClick={() => { setQuery(""); setFilter("Todos"); }}>Limpar busca</button>}</div>}
     <div className="company-platform-links"><span>Explore também</span>{section !== "studio" && <><a href={s.banlekUrl} target="_blank" rel="noopener noreferrer">Alpha Set na Banlek <ExternalLink size={16} /></a><a href={s.fotopUrl} target="_blank" rel="noopener noreferrer">Alpha Set na Fotop <ExternalLink size={16} /></a></>}{section !== "sports" && <a href={s.portfolioUrl} target="_blank" rel="noopener noreferrer">Portfólio Studio <ExternalLink size={16} /></a>}</div></section>
     <section className="company-about" id="sobre"><div><span className="company-eyebrow">Por trás das lentes</span><h2>Somos<br /><span>Alpha Set.</span></h2></div><div><p>{s.about}</p><a href={whatsapp} className="company-text-link" target="_blank" rel="noopener noreferrer">Conte sua ideia pra gente <ArrowUpRight size={23} /></a></div></section>
-    <section className="company-cta"><span className="company-eyebrow">Vamos criar juntos?</span><h2>Seu próximo momento<br />merece um <em>bom registro.</em></h2><a className="company-btn company-btn-orange" href={whatsapp} target="_blank" rel="noopener noreferrer">Converse com a Alpha Set <ArrowUpRight size={21} /></a></section></main>
+    <section className="company-cta"><span className="company-eyebrow">Vamos criar juntos?</span><h2>Seu próximo momento<br />merece um <em>bom registro.</em></h2><a className="company-btn company-btn-orange" href={whatsapp} target="_blank" rel="noopener noreferrer">Converse com a Alpha Set <ArrowUpRight size={21} /></a></section><SiteUniverseInvite to={section === "studio" ? "sports" : "studio"} preview={preview} /></main>
     <footer className="company-footer"><Link href={home} className="company-footer-wordmark">ALPHA<span>SET</span></Link><p>Fotografia e filmes.<br />Barcarena e região, Pará.</p><div><a href={s.sportsInstagram} target="_blank" rel="noopener noreferrer"><Camera size={17} /> Esporte</a><a href={s.studioInstagram} target="_blank" rel="noopener noreferrer"><Camera size={17} /> Studio e Eventos</a></div><small>© {new Date().getFullYear()} Alpha Set.</small></footer>
   </div>;
 }

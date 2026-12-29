@@ -12,6 +12,7 @@ import { SportsArtwork } from "./sports-artwork";
 import { FeaturedRaces, RaceCalendar, calendarUrl } from "./sports-calendar";
 import { SportsWords, SportsOrbits } from "./sports-motion";
 import { WorkCarousel } from "./sports-work-carousel";
+import { SiteUniverseInvite } from "./site-universe-invite";
 import { previewWorkItems, workDescription } from "./sports-media-model";
 import { calendarExamples } from "./sports-calendar-model";
 import "./sports-site.css";
@@ -153,6 +154,7 @@ export function SportsSite({ data, today, page = "home" }: { data: SiteData; tod
       </section>
 
       <section className="sport-contact sport-orbit-section" id="contato"><SportsOrbits side="left" follow/><div className="sport-contact-copy" data-reveal><span className="sport-section-label">FALE COM A EQUIPE</span><h2><SportsWords text="Vamos registrar"/><br /><em><SportsWords text="seu próximo desafio?" offset={2}/></em></h2><p>Vai organizar uma corrida, pedal ou campeonato? Conte com a Alpha Set para registrar a energia do seu evento, da preparação à linha de chegada.</p><div className="sport-contact-socials"><a className="sport-action-motion" href={s.sportsInstagram} target="_blank" rel="noopener noreferrer" aria-label={`Instagram oficial da Alpha Set: ${handle}`}><Instagram size={19}/><span>{handle}</span><ArrowUpRight size={17}/></a></div></div><form onSubmit={contact} data-reveal><div className="sport-contact-pair"><label>Seu nome *<input name="name" autoComplete="name" required maxLength={100} placeholder="Como podemos te chamar?" /></label><label>Seu WhatsApp (opcional)<input name="phone" type="tel" autoComplete="tel" maxLength={25} placeholder="(91) 99999-9999" /></label></div><label>Assunto *<select required value={subject} onChange={event => setSubject(event.target.value)}><option value="">Selecione</option>{["Cobertura de evento", "Parceria", "Dúvida", "Outro"].map(value => <option key={value}>{value}</option>)}</select></label><label>Sua mensagem *<textarea name="message" required maxLength={2000} rows={5} placeholder="Conte um pouco sobre seu evento ou ideia..." /></label><button type="submit" className="sport-action-motion"><span>Enviar para o WhatsApp</span><ArrowUpRight size={18} /></button><small>Você vai ao WhatsApp para concluir o envio do seu nome, assunto e mensagem.</small></form></section>
+      <SiteUniverseInvite to="studio" preview />
       </>}
     </main>
     <footer className="sport-footer"><img src="/alpha-set.png" alt="Alpha Set" width="120" height="48" /><p>© {new Date().getFullYear()} Alpha Set. Fotografia e filmes esportivos.</p><span>Barcarena e região, Pará.</span></footer>
