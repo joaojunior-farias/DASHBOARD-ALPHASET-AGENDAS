@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.6.3 — 2026-12-29
+
+- Legendas dos cards do Instagram com texto escuro e legível sobre o fundo claro.
+- Menu do computador permanece aberto no topo, sem acompanhar a rolagem da página.
+
 ## 1.6.2 — 2026-12-29
 
 - Barra de navegação aberta e fixa durante a rolagem no computador.

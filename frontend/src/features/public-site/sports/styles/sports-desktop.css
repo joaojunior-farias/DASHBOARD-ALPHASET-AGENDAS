@@ -4,9 +4,6 @@
 }
 @media (min-width: 1000px) {
   .sport-preview .sport-header {
-    position: sticky;
-    top: 0;
-    z-index: 40;
     min-height: 76px;
     padding-block: 12px;
     gap: 20px;
@@ -56,11 +53,6 @@
   .sport-desktop-nav > a:hover {
     background: #ffab6714;
     color: #ffb47c;
-  }
-  .sport-preview section,
-  .sport-preview .race-card[id],
-  .sport-preview :is(#race-calendar-title, #sport-artwork) {
-    scroll-margin-top: 96px;
   }
 }
 @media (min-width: 1000px) and (max-width: 1199px) {
