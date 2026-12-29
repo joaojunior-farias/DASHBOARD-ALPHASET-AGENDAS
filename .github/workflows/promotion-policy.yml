@@ -1,0 +1,31 @@
+name: Fluxo de promocao
+on:
+  pull_request:
+    branches: [homologacao, main]
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  promotion-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir origem e destino do pull request
+        env:
+          PR_BASE: ${{ github.base_ref }}
+          PR_HEAD: ${{ github.head_ref }}
+          PR_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          node <<'JS'
+          const base = process.env.PR_BASE;
+          const head = process.env.PR_HEAD;
+          const sameRepository = process.env.PR_REPOSITORY === process.env.GITHUB_REPOSITORY;
+          const allowed = sameRepository && (
+            (base === "homologacao" && head === "desenvolvimento") ||
+            (base === "main" && head === "homologacao")
+          );
+          if (!allowed) {
+            console.error(`Promoção bloqueada: ${head} → ${base}. Use desenvolvimento → homologacao → main.`);
+            process.exit(1);
+          }
+          console.log(`Promoção permitida: ${head} → ${base}.`);
+          JS

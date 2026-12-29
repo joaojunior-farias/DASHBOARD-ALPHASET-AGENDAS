@@ -10,3 +10,7 @@ next-env.d.ts
 ._*
 
 !.env.public.example
+
+# Configuração, credenciais e runtimes locais isolados
+.local/
+coverage/

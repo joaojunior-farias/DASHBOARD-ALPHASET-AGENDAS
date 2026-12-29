@@ -1,0 +1,16 @@
+node_modules/
+**/node_modules/
+**/.next/
+**/dist/
+**/.postgres/
+**/._*
+**/.DS_Store
+**/package-lock.json
+**/next-env.d.ts
+**/*.tsbuildinfo
+.env*
+**/.env*
+frontend/public/
+coverage/
+
+.local/

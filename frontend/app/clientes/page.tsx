@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { requestSite } from "@/server/config";
 import { dashboardSession } from "@/server/dashboard-session";
-import { ClientsManager } from "./clients-manager";
+import { ClientsManager } from "@/features/clients/clients-manager";
 
 export default async function ClientsPage() {
   const incoming = await headers();
