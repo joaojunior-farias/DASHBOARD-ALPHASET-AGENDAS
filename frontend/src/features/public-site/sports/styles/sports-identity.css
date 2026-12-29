@@ -956,3 +956,59 @@
   color: #ffcfac;
   border: 1px solid #ffc79926;
 }
+
+/* Identidade única do Esporte, independentemente de preferências antigas de tema. */
+.sport-preview[data-theme="dark"] {
+  --sp-bg: #17130f;
+  --sp-ink: #fff3e8;
+  --sp-muted: #cbb6a3;
+  --sp-paper: #ffffff07;
+  --sp-line: #ffd0ad2b;
+  --sp-soft: #ff9a4517;
+  --sp-accent-deep: #ffb47c;
+  background: #15120f;
+  color: var(--sp-ink);
+  min-height: 100svh;
+  color-scheme: dark;
+}
+body:has(.sport-preview) {
+  background: #15120f;
+}
+.sport-preview .race-featured-card {
+  background: linear-gradient(145deg, #ffffff0a, #ffffff03);
+  border-color: #ffcfab26;
+  box-shadow: 0 10px 28px #00000018;
+}
+.sport-preview .race-featured-card .race-cover {
+  background: #17130f40;
+}
+.sport-preview .race-featured-card .race-details > div {
+  background: #ffffff06;
+  border-color: #ffcfab26;
+}
+.sport-preview .race-featured-card .race-date,
+.sport-preview .race-featured-card .race-modality {
+  background: #ffb17112;
+  border-color: #ffbe8c2b;
+}
+.sport-preview .sport-floating-actions {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  display: flex;
+  padding: 0;
+  background: transparent;
+}
+.sport-preview .sport-floating-actions > a {
+  min-width: 46px;
+  min-height: 46px;
+  background: #271b13ed;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+@media (max-width: 760px) {
+  .sport-preview .sport-footer {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}

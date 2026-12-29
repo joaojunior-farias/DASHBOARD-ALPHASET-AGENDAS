@@ -1,6 +1,6 @@
 # Sistema Gestor - ALPHA SET
 
-Versão **1.6.0**. Plataforma de gestão da ALPHA SET: agenda de eventos e equipe, clientes, usuários, calendário, conteúdo do site, álbuns, artes e monitoramento.
+Versão **1.6.1**. Plataforma de gestão da ALPHA SET: agenda de eventos e equipe, clientes, usuários, calendário, conteúdo do site, álbuns, artes e monitoramento.
 
 O produto se chama **Sistema Gestor - ALPHA SET**. A agenda continua sendo um módulo; rotas, variáveis de ambiente e estruturas de banco existentes mantêm seus identificadores para preservar compatibilidade.
 
@@ -86,6 +86,7 @@ O Git acompanha os arquivos salvos na pasta do repositório. Use `git status --s
 
 ## Documentação
 
+- [Análise de inscrições, pagamentos e Asaas](docs/ANALISE-INSCRICOES-ASAAS.md) — estudo de viabilidade; integração ainda não implementada.
 - [Desenvolvimento, homologação, dados e DNS](docs/AMBIENTES.md)
 - [Arquitetura e responsabilidades](docs/ARQUITETURA.md)
 - [Contribuição e versões](docs/CONTRIBUICAO.md)

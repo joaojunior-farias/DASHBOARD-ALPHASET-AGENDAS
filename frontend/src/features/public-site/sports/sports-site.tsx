@@ -15,9 +15,7 @@ import {
   Image as ImageIcon,
   Menu,
   MessageCircle,
-  Moon,
   Search,
-  Sun,
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -245,8 +243,7 @@ export function SportsSite({
 }) {
   const s = data.settings,
     handle = instagramHandle(s.sportsInstagram);
-  const [dark, setDark] = useState(false),
-    [drawer, setDrawer] = useState(false),
+  const [drawer, setDrawer] = useState(false),
     [reduceMotion, setReduceMotion] = useState(false);
   const today = useSportsToday(initialToday);
   const [eventDate, setEventDate] = useState(""),
@@ -340,9 +337,6 @@ export function SportsSite({
   const phone = s.sportsWhatsapp || s.whatsapp;
 
   useEffect(() => {
-    try {
-      setDark(localStorage.getItem("alpha-sport-theme") === "dark");
-    } catch {}
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const change = () => setReduceMotion(media.matches);
     change();
@@ -402,14 +396,6 @@ export function SportsSite({
     };
   }, [page, reduceMotion]);
 
-  function toggleTheme() {
-    setDark((value) => {
-      try {
-        localStorage.setItem("alpha-sport-theme", value ? "light" : "dark");
-      } catch {}
-      return !value;
-    });
-  }
   function moveInstagram(direction: number) {
     const track = instagramTrack.current;
     if (!track) return;
@@ -462,7 +448,8 @@ export function SportsSite({
     <div
       ref={root}
       className={`sport-preview${motionReady ? " sport-motion-ready" : ""}`}
-      data-theme={dark ? "dark" : "light"}
+      id="sport-page-top"
+      data-theme="dark"
       data-page={page}
     >
       <a
@@ -916,15 +903,9 @@ export function SportsSite({
         <span>Barcarena e região, Pará.</span>
       </footer>
       <div className="sport-floating-actions">
-        <a href="#inicio" aria-label="Voltar ao topo">
+        <a href="#sport-page-top" aria-label="Voltar ao topo">
           <ArrowUp size={20} />
         </a>
-        <button
-          onClick={toggleTheme}
-          aria-label={dark ? "Ativar tema claro" : "Ativar tema escuro"}
-        >
-          {dark ? <Sun size={20} /> : <Moon size={20} />}
-        </button>
       </div>
       <dialog
         ref={infoDialog}
