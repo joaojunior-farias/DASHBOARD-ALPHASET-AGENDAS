@@ -59,12 +59,43 @@ async function requireFreePort(port) {
     server.listen(port, "127.0.0.1", () => server.close(resolvePromise));
   });
 }
+/** Evita transformar uma troca acidental de IDs em acesso de escrita à produção. */
+export function validateTunnelTarget(profile, definitions) {
+  const target = definitions[profile];
+  if (
+    !["desenvolvimento", "homologacao", "production"].includes(profile) ||
+    !target ||
+    !definitions.production
+  )
+    throw new Error("Ambiente de túnel não cadastrado.");
+  if (
+    profile !== "production" &&
+    (target.environment === definitions.production.environment ||
+      target.database === definitions.production.database)
+  )
+    throw new Error("Produção não pode ser usada como banco de um perfil de testes.");
+  const other =
+    profile === "desenvolvimento"
+      ? definitions.homologacao
+      : profile === "homologacao"
+        ? definitions.desenvolvimento
+        : null;
+  if (
+    other &&
+    (target.environment === other.environment ||
+      target.database === other.database ||
+      target.port === other.port)
+  )
+    throw new Error(
+      "Desenvolvimento e homologação precisam de ambientes, bancos e portas de túnel diferentes.",
+    );
+  return target;
+}
 export async function openTunnel(profile, { onExit = () => {} } = {}) {
   const definitions = JSON.parse(
     await readFile(resolve(root, "ops/railway-environments.json"), "utf8"),
   );
-  const target = definitions[profile];
-  if (!target) throw new Error("Ambiente de túnel não cadastrado.");
+  const target = validateTunnelTarget(profile, definitions);
   await requireFreePort(target.port);
   const { stdout } = await promisify(execFile)(
     railwayBinary,

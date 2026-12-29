@@ -50,7 +50,7 @@ Para atualizar somente o schema de um ambiente de teste existente, use `npm run 
 5. Teste os três domínios, inclusive com usuários de demonstração.
 6. Quando aprovado, abra o pull request para `main`. Após a integração inicial da branch `codex/security-site-agenda`, os serviços de produção devem acompanhar `main`.
 
-O workflow `.github/workflows/validate.yml` executa versões, formatação, tipos, testes e build. Ele não contém credenciais nem copia bancos ou executa deploys por conta própria. Proteções de branch e aprovação obrigatória de pull requests dependem da configuração do GitHub; a simples existência das branches não impõe aprovação.
+O workflow `.github/workflows/validate.yml` executa versões, formatação, tipos, testes e build. Ele não contém credenciais nem copia bancos ou executa deploys por conta própria. O workflow `promotion-policy.yml` valida os dois caminhos de promoção: `desenvolvimento → homologacao` e `homologacao → main`. As proteções das branches exigem PR e checagens aprovadas quando habilitadas no GitHub. A pré-seleção do formulário Compare do GitHub pode continuar apontando para a branch padrão; confira a base antes de abrir o PR.
 
 ## Homologação e Cloudflare
 

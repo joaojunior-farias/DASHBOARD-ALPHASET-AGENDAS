@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { validateTunnelTarget } from "../local/tunnel.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -83,4 +85,22 @@ test("processos locais não herdam credenciais de produção do shell", () => {
     if (old === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = old;
   }
+});
+
+test("IDs de produção não podem ser usados no túnel de um perfil local de testes", () => {
+  const definitions = JSON.parse(
+    readFileSync(new URL("../../ops/railway-environments.json", import.meta.url), "utf8"),
+  );
+  assert.equal(
+    validateTunnelTarget("desenvolvimento", definitions).database,
+    definitions.desenvolvimento.database,
+  );
+  for (const field of ["environment", "database"]) {
+    const changed = structuredClone(definitions);
+    changed.desenvolvimento[field] = changed.production[field];
+    assert.throws(() => validateTunnelTarget("desenvolvimento", changed), /Produção não pode/);
+  }
+  const shared = structuredClone(definitions);
+  shared.homologacao.database = shared.desenvolvimento.database;
+  assert.throws(() => validateTunnelTarget("homologacao", shared), /precisam de ambientes/);
 });
