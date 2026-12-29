@@ -23,9 +23,16 @@ export function monitoringQuery(days:ReturnType<typeof monitoringDays>){
 }
 async function graphql(query:string,variables:Record<string,unknown>,token:string){
   const response=await fetch(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({query,variables})});
-  if(!response.ok)throw new Error('Railway indisponível');
+  if(!response.ok)throw new Error(`Railway HTTP ${response.status}`);
   const text=await response.text();if(text.length>2_000_000)throw new Error('Resposta excedeu o limite');
-  const result=JSON.parse(text);if(result.errors?.length||!result.data)throw new Error('Consulta Railway não autorizada ou indisponível');return result.data;
+  const result=JSON.parse(text);
+  if(result.errors?.length||!result.data){
+    // Fixed read-only queries contain no credentials. Keep provider diagnostics server-side,
+    // bounded and redacted; the dashboard always receives the generic failure message.
+    const details=(result.errors||[]).map((error:{message?:string})=>error.message||'Erro GraphQL').join('; ').split(token).join('[redigido]').replace(/[A-Za-z0-9_-]{32,}/g,'[redigido]').slice(0,500);
+    throw new Error(`Railway ${query.match(/query\s+(\w+)/)?.[1]||'GraphQL'}: ${details||'Resposta sem dados'}`);
+  }
+  return result.data;
 }
 export async function fetchMonitoring(workspaceId:string,token:string,mainProjectId:string,request=graphql,now=new Date()){
   const {workspace}=await request(contextQuery,{workspaceId},token);
@@ -56,6 +63,6 @@ export async function monitoringData(){
   if(cache&&Date.now()-checkedAt<(lastFailed?60000:300000))return lastFailed?{...cache,status:'stale',error:'A Railway não respondeu à atualização. Exibindo a última consulta válida.'}:cache;
   if(lastFailed&&!cache&&Date.now()-checkedAt<60000)return {status:'unavailable',updatedAt:null,error:'Não foi possível consultar a Railway. Confira a conexão da integração.'};
   if(pending)return pending;
-  pending=(async()=>{try{const data=await fetchMonitoring(workspace,token,process.env.RAILWAY_MONITOR_PROJECT_ID||process.env.RAILWAY_PROJECT_ID||'');cache=data;checkedAt=Date.now();lastFailed=false;return data}catch{checkedAt=Date.now();lastFailed=true;return cache?{...cache,status:'stale',error:'A Railway não respondeu à atualização. Exibindo a última consulta válida.'}:{status:'unavailable',updatedAt:null,error:'Não foi possível consultar a Railway. Confira a conexão da integração.'}}finally{pending=null}})();
+  pending=(async()=>{try{const data=await fetchMonitoring(workspace,token,process.env.RAILWAY_MONITOR_PROJECT_ID||process.env.RAILWAY_PROJECT_ID||'');cache=data;checkedAt=Date.now();lastFailed=false;return data}catch(cause){console.error('Monitoramento Railway:',cause instanceof Error?cause.message:'Falha desconhecida');checkedAt=Date.now();lastFailed=true;return cache?{...cache,status:'stale',error:'A Railway não respondeu à atualização. Exibindo a última consulta válida.'}:{status:'unavailable',updatedAt:null,error:'Não foi possível consultar a Railway. Confira a conexão da integração.'}}finally{pending=null}})();
   return pending;
 }
