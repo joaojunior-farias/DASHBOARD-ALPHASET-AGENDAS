@@ -1442,3 +1442,70 @@
 .race-card[id] {
   scroll-margin-top: 20px;
 }
+
+.race-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+}
+.race-card .race-actions .race-registration,
+.sport-preview .race-share-event {
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 8px;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sport-preview .race-share-event {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--sp-line);
+  border-radius: 8px;
+  background: var(--sp-soft);
+  color: var(--sp-ink);
+}
+.race-actions svg {
+  flex-shrink: 0;
+}
+.race-share-feedback {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sp-muted);
+  overflow-wrap: anywhere;
+}
+.race-share-feedback input {
+  width: 100%;
+  min-width: 0;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--sp-line);
+  border-radius: 7px;
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+}
+@media (max-width: 760px) {
+  .race-featured-card .race-actions {
+    display: none;
+  }
+}
+
+.sport-preview .race-share-feedback > button {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--sp-line);
+  border-radius: 7px;
+  background: var(--sp-soft);
+  color: var(--sp-ink);
+  font-size: 12px;
+  font-weight: 750;
+}
