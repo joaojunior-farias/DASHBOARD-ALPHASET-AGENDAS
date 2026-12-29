@@ -1,0 +1,193 @@
+/* The calendar and artwork editor share the approved sports home identity. */
+.sport-preview:is([data-page="calendar"], [data-page="artwork"]) {
+  --sp-bg: #17130f;
+  --sp-ink: #fff3e8;
+  --sp-muted: #cbb6a3;
+  --sp-paper: #ffffff07;
+  --sp-line: #ffd0ad2b;
+  --sp-soft: #ff9a4517;
+  --sp-accent-deep: #ffb47c;
+  background: #15120f;
+  color: #fff3e8;
+}
+.sport-preview:is([data-page="calendar"], [data-page="artwork"]) .sport-main {
+  width: 100%;
+  padding-top: 0;
+}
+.sport-preview .sport-main > .race-calendar,
+.sport-preview .sport-main > .sport-artwork {
+  margin: 0;
+  min-height: 70vh;
+  padding: 42px max(28px, calc((100% - 1200px) / 2)) 70px;
+  background:
+    radial-gradient(ellipse at 100% 0, #99420c42, transparent 65%),
+    linear-gradient(145deg, #332014, #17130f 60%, #24190f);
+}
+.sport-preview:is([data-page="calendar"], [data-page="artwork"]) .sport-section-label {
+  color: #ffbd8b;
+}
+.sport-preview:is([data-page="calendar"], [data-page="artwork"]) h1 em {
+  color: #ffa763;
+}
+.sport-preview:is([data-page="calendar"], [data-page="artwork"]) .race-back {
+  border: 1px solid #ffd0ad29;
+  background: #ffffff06;
+  color: #e8ccb5 !important;
+  border-radius: 8px;
+  padding: 11px 15px;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.sport-preview:is([data-page="calendar"], [data-page="artwork"]) .race-empty {
+  border: 1px solid #ffc9952b;
+  background: linear-gradient(140deg, #ffffff07, #ffb46a06);
+  color: #fff1e4;
+}
+.sport-preview:is([data-page="calendar"], [data-page="artwork"]) .race-empty > svg {
+  color: #ffb37a;
+}
+.sport-preview[data-page="calendar"] .race-month-navigation {
+  border-color: #ffd0ad26;
+}
+.sport-preview[data-page="calendar"] .race-month-navigation > button {
+  background: linear-gradient(125deg, #ffae6a13, #ffffff04);
+  border-color: #ffd0ad32;
+  color: #ffe1c9;
+}
+.sport-preview[data-page="calendar"] .race-month-navigation h2 {
+  color: #fff4e9;
+}
+.sport-preview[data-page="calendar"] .race-month-navigation > div > svg {
+  color: #ffb37a;
+}
+.sport-preview[data-page="calendar"] .race-card {
+  background: linear-gradient(145deg, #ffffff0a, #ffffff03);
+  border-color: #ffcfab26;
+  box-shadow: 0 10px 28px #00000018;
+  color: #fff3e8;
+}
+.sport-preview[data-page="calendar"] .race-cover {
+  background: #181510;
+}
+.sport-preview[data-page="calendar"] .race-no-cover {
+  background: linear-gradient(135deg, #352116, #17130f);
+  color: #ffb57f;
+}
+.sport-preview[data-page="calendar"] .race-modality {
+  background: #ffb17112;
+  border: 1px solid #ffbe8c2b;
+  color: #ffd4b1;
+}
+.sport-preview[data-page="calendar"] .race-details dt {
+  color: #cbb39e;
+}
+.sport-preview[data-page="calendar"] .race-date {
+  color: #f0d8c3;
+}
+.sport-preview[data-page="calendar"] .race-registration {
+  background: linear-gradient(115deg, #ff9a44, #ed701f);
+  color: #24170d !important;
+  border: 1px solid #ffbc844d;
+  animation: sport-action-breathe 4.6s ease-in-out infinite;
+}
+.sport-preview[data-page="calendar"] .race-registration:after {
+  animation: sport-action-sweep 5.8s ease-in-out infinite;
+}
+.sport-preview[data-page="calendar"] .race-month-count,
+.sport-preview[data-page="calendar"] .race-whatsapp-note {
+  color: #cbb6a3;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-intro p {
+  line-height: 1.8;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-preview,
+.sport-preview[data-page="artwork"] .sport-artwork-tools {
+  border-color: #ffcfab29;
+  background: linear-gradient(145deg, #ffffff09, #ffad6004);
+  box-shadow: inset 0 1px 0 #ffffff07;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-formats button {
+  background: #ffffff06;
+  border-color: #ffd0ad2b;
+  color: #ecd2bd;
+  transition:
+    background 0.25s,
+    border-color 0.25s;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-formats [aria-pressed="true"] {
+  background: linear-gradient(115deg, #ff9a44, #ed701f);
+  color: #24170d;
+  border-color: #ffae6f;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-tools select {
+  background: #130f0c70;
+  border-color: #ffc89f2b;
+  color: #fff3e6;
+  color-scheme: dark;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-tools select option {
+  background: #261b13;
+  color: #fff3e8;
+}
+.sport-preview[data-page="artwork"] .sport-photo-picker {
+  background: linear-gradient(125deg, #ffad6215, #ffffff04);
+  border-color: #efb38266;
+  color: #ffddc1;
+}
+.sport-preview[data-page="artwork"] .sport-photo-picker:focus-within {
+  outline: 3px solid #f3a36b;
+  outline-offset: 3px;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-reset {
+  background: #ffffff06;
+  border-color: #ffd0ad2b;
+  color: #ecd2bd;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-download {
+  background: linear-gradient(115deg, #ff9a44, #ed701f);
+  border-color: #ffbc844d;
+  color: #24170d;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-download:not(:disabled) {
+  animation: sport-action-breathe 4.6s ease-in-out infinite;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-range input {
+  accent-color: #ff9343;
+}
+.sport-preview[data-page="artwork"] .sport-artwork-preview > p,
+.sport-preview[data-page="artwork"] .sport-artwork-tools > small {
+  color: #cbb6a3;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sport-preview:is([data-page="calendar"], [data-page="artwork"]) .race-back:hover {
+    background: #ffb17218;
+    border-color: #ffbc8770;
+  }
+  .sport-preview[data-page="calendar"] .race-month-navigation > button:hover,
+  .sport-preview[data-page="artwork"]
+    .sport-artwork-formats
+    button:not([aria-pressed="true"]):hover {
+    background: #ffad621a;
+    border-color: #ffbc8770;
+  }
+}
+@media (max-width: 760px) {
+  .sport-preview .sport-main > .race-calendar,
+  .sport-preview .sport-main > .sport-artwork {
+    padding: 28px 16px 45px;
+  }
+  .sport-preview[data-page="calendar"] .race-calendar-intro h1 {
+    font-size: 38px;
+  }
+  .sport-preview[data-page="artwork"] .sport-artwork-intro h1 {
+    font-size: 49px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sport-preview[data-page="calendar"] .race-registration,
+  .sport-preview[data-page="calendar"] .race-registration:after,
+  .sport-preview[data-page="artwork"] .sport-artwork-download {
+    animation: none !important;
+  }
+}

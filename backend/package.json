@@ -1,6 +1,6 @@
 {
-  "name": "agenda-alpha-set-backend",
-  "version": "1.0.0",
+  "name": "sistema-gestor-alpha-set-backend",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {

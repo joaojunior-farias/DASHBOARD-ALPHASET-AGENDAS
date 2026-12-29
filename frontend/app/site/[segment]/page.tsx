@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { requestSite } from "@/server/config";
 import { dashboardSession } from "@/server/dashboard-session";
-import { SiteManager } from "../site-manager";
+import { SiteManager } from "@/features/site-management/site-manager";
 
 export default async function Page({ params }: { params: Promise<{ segment: string }> }) {
   const { segment } = await params;

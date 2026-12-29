@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { requestSite } from "@/server/config";
-import "./globals.css";
+import "@/styles/globals.css";
+import { APPLICATION_NAME } from "@/config/application";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = requestSite(await headers());
   const publicSite = site?.kind === "site";
   return {
-    title: publicSite ? "Alpha Set | Fotografia e Filmes" : "Alpha Set | Agenda de eventos",
-    description: publicSite ? "Fotografia e filmes em Barcarena e região. Conheça a Alpha Set, encontre suas fotos esportivas e explore nosso portfólio de Studio e Eventos." : "Agenda de eventos e disponibilidade da equipe de fotografia da Alpha Set.",
+    title: publicSite ? "Alpha Set | Fotografia e Filmes" : APPLICATION_NAME,
+    description: publicSite
+      ? "Fotografia e filmes em Barcarena e região. Conheça a Alpha Set, encontre suas fotos esportivas e explore nosso portfólio de Studio e Eventos."
+      : "Sistema de gestão da ALPHA SET: equipe, calendário, clientes e site.",
     robots: { index: publicSite, follow: publicSite },
     icons: {
       icon: [
@@ -20,7 +23,17 @@ export async function generateMetadata(): Promise<Metadata> {
       shortcut: "/favicon-alpha.ico",
       apple: { url: "/apple-touch-icon-alpha.png", sizes: "180x180", type: "image/png" },
     },
-    ...(publicSite ? { metadataBase: site.origin, openGraph: { title: "Alpha Set | Fotografia e Filmes", locale: "pt_BR", type: "website", images: ["/alpha-set.png"] } } : {}),
+    ...(publicSite
+      ? {
+          metadataBase: site.origin,
+          openGraph: {
+            title: "Alpha Set | Fotografia e Filmes",
+            locale: "pt_BR",
+            type: "website",
+            images: ["/alpha-set.png"],
+          },
+        }
+      : {}),
   };
 }
 

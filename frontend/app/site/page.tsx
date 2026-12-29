@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { requestSite } from "@/server/config";
 import { dashboardSession } from "@/server/dashboard-session";
-import { SiteOverview } from "./site-overview";
+import { SiteOverview } from "@/features/site-management/site-overview";
 import { callBackend } from "@/server/backend";
 export default async function Page() {
   const incoming = await headers();

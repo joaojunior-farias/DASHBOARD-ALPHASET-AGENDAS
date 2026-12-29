@@ -1,0 +1,362 @@
+"use client";
+import Link from "next/link";
+import { SportsWords, SportsOrbits } from "@/features/public-site/sports/sports-motion";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  MapPin,
+  Pause,
+  Play,
+  Route,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { SiteCalendarEvent } from "@/features/public-site/shared/company-model";
+import {
+  calendarWhatsapp,
+  dateLabel,
+  isThisWeek,
+  monthLabel,
+  monthRaces,
+  shiftMonth,
+  upcomingRaces,
+} from "@/features/public-site/sports/sports-calendar-model";
+const calendarUrl = "/site/previa/esporte/calendario";
+export { calendarUrl };
+
+function RaceCover({ event }: { event: SiteCalendarEvent }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className={`race-cover ${event.demo ? "race-cover-example" : ""}`}>
+      {event.coverUrl && !failed ? (
+        <img
+          src={event.coverUrl}
+          alt={event.demo ? "" : `Cartaz de ${event.title}`}
+          loading="lazy"
+          onError={() => setFailed(true)}
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        <div className="race-no-cover">
+          <CalendarDays size={38} />
+          <span>ALPHA SET</span>
+        </div>
+      )}
+      {event.demo && (
+        <div className="race-demo-art">
+          <strong>{event.title}</strong>
+          <span>{dateLabel(event.eventDate)}</span>
+        </div>
+      )}
+      {event.demo && <small className="race-example-label">Demonstração</small>}
+    </div>
+  );
+}
+function Registration({ event, phone }: { event: SiteCalendarEvent; phone: string }) {
+  return (
+    <a
+      className="race-registration"
+      href={calendarWhatsapp(event.whatsapp || phone, event)}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Inscrever-se <ArrowUpRight size={17} />
+    </a>
+  );
+}
+export function RaceCard({
+  event,
+  phone,
+  featured = false,
+  today = "",
+}: {
+  event: SiteCalendarEvent;
+  phone: string;
+  featured?: boolean;
+  today?: string;
+}) {
+  return (
+    <article data-reveal className={featured ? "race-card race-featured-card" : "race-card"}>
+      <RaceCover key={event.coverUrl} event={event} />
+      <div className="race-card-body">
+        {featured && (
+          <span className="race-timing">
+            {isThisWeek(event.eventDate, today) ? "NESTA SEMANA" : "PRÓXIMAS LARGADAS"}
+          </span>
+        )}
+        <span className="race-modality">{event.modality}</span>
+        <h3>{event.title}</h3>
+        <div className="race-date">
+          <CalendarDays size={17} />
+          <time dateTime={event.eventDate}>{dateLabel(event.eventDate)}</time>
+        </div>
+        <dl className="race-details">
+          {!featured && event.gatheringTime && (
+            <div>
+              <dt>
+                <Clock3 size={15} />
+                Concentração
+              </dt>
+              <dd>{event.gatheringTime}</dd>
+            </div>
+          )}
+          <div>
+            <dt>
+              <Clock3 size={15} />
+              Largada
+            </dt>
+            <dd>{event.startTime}</dd>
+          </div>
+          <div className="race-location">
+            <dt>
+              <MapPin size={15} />
+              Local
+            </dt>
+            <dd>
+              {!featured && (
+                <>
+                  {event.location}
+                  <br />
+                </>
+              )}
+              {event.city}
+            </dd>
+          </div>
+          {!featured && (
+            <div>
+              <dt>
+                <Route size={15} />
+                Percursos
+              </dt>
+              <dd>{event.distances}</dd>
+            </div>
+          )}
+        </dl>
+        <Registration event={event} phone={phone} />
+      </div>
+    </article>
+  );
+}
+export function FeaturedRaces({
+  events,
+  today,
+  phone,
+}: {
+  events: SiteCalendarEvent[];
+  today: string;
+  phone: string;
+}) {
+  const upcoming = upcomingRaces(events, today),
+    track = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(0),
+    [paused, setPaused] = useState(false),
+    [hovering, setHovering] = useState(false),
+    [reduced, setReduced] = useState(true),
+    [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const motion = matchMedia("(prefers-reduced-motion: reduce)"),
+      width = matchMedia("(max-width: 760px)");
+    const change = () => {
+      setReduced(motion.matches);
+      setMobile(width.matches);
+    };
+    change();
+    motion.addEventListener("change", change);
+    width.addEventListener("change", change);
+    return () => {
+      motion.removeEventListener("change", change);
+      width.removeEventListener("change", change);
+    };
+  }, []);
+  const step = 2,
+    pages = Math.ceil(upcoming.length / step);
+  function go(next: number) {
+    const index = Math.max(0, Math.min(pages - 1, next));
+    setPage(index);
+    const element = track.current?.children[index * step] as HTMLElement | undefined;
+    if (element)
+      track.current?.scrollTo({
+        left: element.offsetLeft - (track.current.children[0] as HTMLElement).offsetLeft,
+        behavior: reduced ? "auto" : "smooth",
+      });
+  }
+  useEffect(() => {
+    setPage(0);
+    track.current?.scrollTo({ left: 0, behavior: "instant" });
+  }, [mobile]);
+  useEffect(() => {
+    if (paused || hovering || reduced || pages < 2) return;
+    const timer = setInterval(() => go((page + 1) % pages), 6500);
+    return () => clearInterval(timer);
+  }, [page, pages, paused, hovering, reduced, mobile]);
+  return (
+    <section
+      className="race-featured"
+      aria-label="Eventos em destaque"
+      onMouseEnter={() => setHovering(true)}
+      onMouseLeave={() => setHovering(false)}
+      onFocusCapture={() => setHovering(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setHovering(false);
+      }}
+    >
+      <SportsOrbits />
+      <div className="race-featured-heading" data-reveal>
+        <div>
+          <span className="sport-section-label">O ESPORTE TEM ENCONTRO MARCADO</span>
+          <h1>
+            <SportsWords text="Eventos em" />{" "}
+            <em>
+              <SportsWords text="destaque." offset={2} />
+            </em>
+          </h1>
+        </div>
+        <div className="race-featured-controls">
+          <Link href={calendarUrl}>
+            Ver calendário <ArrowUpRight size={16} />
+          </Link>
+          {pages > 1 && (
+            <>
+              <button
+                onClick={() => go(page === 0 ? pages - 1 : page - 1)}
+                aria-label="Eventos em destaque anteriores"
+              >
+                <ChevronLeft size={20} />
+              </button>
+              <button
+                onClick={() => go((page + 1) % pages)}
+                aria-label="Próximos eventos em destaque"
+              >
+                <ChevronRight size={20} />
+              </button>
+              <button
+                onClick={() => setPaused(!paused)}
+                disabled={reduced}
+                aria-label={
+                  paused || reduced
+                    ? "Reproduzir destaques de eventos"
+                    : "Pausar destaques de eventos"
+                }
+              >
+                {paused || reduced ? <Play size={16} /> : <Pause size={16} />}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      {upcoming.length ? (
+        <div
+          className="race-featured-track"
+          ref={track}
+          onScroll={() => {
+            const item = track.current?.children[0] as HTMLElement | undefined;
+            if (item && track.current)
+              setPage(
+                Math.min(
+                  pages - 1,
+                  Math.round(
+                    track.current.scrollLeft / ((item.offsetWidth + (mobile ? 12 : 20)) * step),
+                  ),
+                ),
+              );
+          }}
+        >
+          {upcoming.map((event) => (
+            <RaceCard key={event.id} event={event} phone={phone} featured today={today} />
+          ))}
+        </div>
+      ) : (
+        <div className="race-empty" data-reveal>
+          <CalendarDays size={28} />
+          <h2>Novas largadas em breve.</h2>
+          <p>Os próximos eventos cadastrados vão aparecer aqui.</p>
+          <Link className="sport-calendar-cta" href={calendarUrl}>
+            Explorar calendário <ArrowUpRight size={16} />
+          </Link>
+        </div>
+      )}
+      {pages > 1 && (
+        <p className="race-slide-count" aria-live="off">
+          {Math.min(page + 1, pages)} / {pages}
+        </p>
+      )}
+    </section>
+  );
+}
+export function RaceCalendar({
+  events,
+  today,
+  phone,
+}: {
+  events: SiteCalendarEvent[];
+  today: string;
+  phone: string;
+}) {
+  const [month, setMonth] = useState(today.slice(0, 7)),
+    rows = monthRaces(events, month),
+    title = monthLabel(month);
+  return (
+    <section className="race-calendar sport-orbit-section" aria-labelledby="race-calendar-title">
+      <SportsOrbits follow />
+      <Link className="race-back" href="/site/previa/esporte">
+        <ArrowLeft size={17} />
+        Voltar ao Esporte
+      </Link>
+      <div className="race-calendar-intro" data-reveal>
+        <span className="sport-section-label">ALPHA SET • AGENDA ESPORTIVA</span>
+        <h1 id="race-calendar-title">
+          <SportsWords text="Seu próximo" />{" "}
+          <em>
+            <SportsWords text="desafio." offset={2} />
+          </em>
+        </h1>
+        <p>Escolha o mês, conheça os eventos e fale com a gente sobre sua inscrição.</p>
+      </div>
+      <div className="race-month-navigation" data-reveal>
+        <button
+          disabled={month === "2000-01"}
+          onClick={() => setMonth(shiftMonth(month, -1))}
+          aria-label="Mês anterior"
+        >
+          <ChevronLeft size={21} />
+          <span>Mês anterior</span>
+        </button>
+        <div>
+          <CalendarDays size={22} />
+          <h2 aria-live="polite">{title}</h2>
+        </div>
+        <button
+          disabled={month === "2099-12"}
+          onClick={() => setMonth(shiftMonth(month, 1))}
+          aria-label="Próximo mês"
+        >
+          <span>Próximo mês</span>
+          <ChevronRight size={21} />
+        </button>
+      </div>
+      <p className="race-month-count">
+        {rows.length} {rows.length === 1 ? "evento neste mês" : "eventos neste mês"}
+        {month !== today.slice(0, 7) && (
+          <button onClick={() => setMonth(today.slice(0, 7))}>Voltar ao mês atual</button>
+        )}
+      </p>
+      {rows.length ? (
+        <div className="race-month-grid">
+          {rows.map((event) => (
+            <RaceCard key={event.id} event={event} phone={phone} />
+          ))}
+        </div>
+      ) : (
+        <div className="race-empty" data-reveal>
+          <CalendarDays size={34} />
+          <h2>Nenhum evento em {title}.</h2>
+          <p>Explore os outros meses para encontrar a sua próxima largada.</p>
+        </div>
+      )}
+      <p className="race-whatsapp-note">Inscrições e informações pelo WhatsApp da Alpha Set.</p>
+    </section>
+  );
+}

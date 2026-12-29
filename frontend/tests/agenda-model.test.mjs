@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adminEventState, inAdminView, isPastEvent, today } from "../app/agenda-model.ts";
-import { calendarStatusId } from "../app/calendario/calendar-model.ts";
+import {
+  adminEventState,
+  inAdminView,
+  isPastEvent,
+  today,
+} from "../src/features/agenda/agenda-model.ts";
+import { calendarStatusId } from "../src/features/calendar/calendar-model.ts";
 
 test("a virada do dia segue Belém, não UTC", () => {
   assert.equal(today(new Date("2026-12-07T02:59:59.999Z")), "2026-12-06");
@@ -29,9 +34,18 @@ test("cards ativos, encerrados e concluídos ficam em guias exclusivas", () => {
   const closed = { date: current, closed: true };
   const past = { date: "2026-12-06", closed: false };
   const pastClosed = { ...past, closed: true };
-  assert.deepEqual([active, closed, past, pastClosed].filter(event => inAdminView(event, "active", current)), [active]);
-  assert.deepEqual([active, closed, past, pastClosed].filter(event => inAdminView(event, "closed", current)), [closed]);
-  assert.deepEqual([active, closed, past, pastClosed].filter(event => inAdminView(event, "completed", current)), [past, pastClosed]);
+  assert.deepEqual(
+    [active, closed, past, pastClosed].filter((event) => inAdminView(event, "active", current)),
+    [active],
+  );
+  assert.deepEqual(
+    [active, closed, past, pastClosed].filter((event) => inAdminView(event, "closed", current)),
+    [closed],
+  );
+  assert.deepEqual(
+    [active, closed, past, pastClosed].filter((event) => inAdminView(event, "completed", current)),
+    [past, pastClosed],
+  );
 });
 
 test("evento encerrado passa a concluído na virada do dia e sai dos encerrados", () => {
@@ -49,5 +63,8 @@ test("calendário usa Concluído depois do último dia e o filtro acompanha", ()
   const event = { date: "2026-12-06", endDate: "2026-12-07", statusId: "confirmado" };
   assert.equal(calendarStatusId(event, "2026-12-07", "concluido"), "confirmado");
   assert.equal(calendarStatusId(event, "2026-12-08", "concluido"), "concluido");
-  assert.equal(adminEventState({ ...event, closed: false, completed: true }, "2026-12-06"), "completed");
+  assert.equal(
+    adminEventState({ ...event, closed: false, completed: true }, "2026-12-06"),
+    "completed",
+  );
 });

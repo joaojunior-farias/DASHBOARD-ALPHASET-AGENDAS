@@ -12,7 +12,9 @@ try {
   await client.query("BEGIN");
   await client.query("SELECT pg_advisory_xact_lock(2187620)");
   await client.query("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY)");
-  const applied = new Set((await client.query("SELECT name FROM schema_migrations")).rows.map(({ name }) => name));
+  const applied = new Set(
+    (await client.query("SELECT name FROM schema_migrations")).rows.map(({ name }) => name),
+  );
   for (const file of files) {
     if (applied.has(file)) continue;
     await client.query(await readFile(new URL(file, dir), "utf8"));
