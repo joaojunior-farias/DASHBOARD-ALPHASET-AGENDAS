@@ -10,6 +10,7 @@ import { defaultSiteSettings, parseVisualItems, platformFor, previewSettingKeys,
 import { instagramFeed } from "./instagram.js";
 import { calendarMutation, siteCalendarData } from "./site-calendar.js";
 import {previewCatalog,CatalogError,albumIdentity} from "./album-catalog.js";
+import {updateAlbumsInBulk} from "./site-album-bulk.js";
 import {saveCatalog} from "./site-catalog.js";
 import { previewEventLink } from "./link-preview.js";
 
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
   catch { return json({ error: "Dados inválidos." }, 400); }
   const db = getDb();
   if (typeof input.action === "string" && ["calendar-save","calendar-remove","calendar-feature","calendar-artwork"].includes(input.action)) return calendarMutation(input);
+  if (input.action === "album-bulk-update") return updateAlbumsInBulk(input);
   if (input.action === "catalog-save") return saveCatalog(input);
   if (input.action === "catalog-preview") {
     try {return json(await previewCatalog(input.url))}catch(error){return json({error:error instanceof CatalogError?error.message:"Não foi possível consultar a plataforma. Tente novamente ou cadastre manualmente.",code:error instanceof CatalogError?error.code:"unavailable"},422)}

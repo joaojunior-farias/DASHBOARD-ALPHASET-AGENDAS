@@ -478,6 +478,33 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
       assert.equal((await post({...gallery,id:randomUUID(),version:0,externalUrl:row.externalUrl})).status,409);
       await client.query('DELETE FROM site_entries WHERE id=$1',[entry.id]);
     });
+    await t.test('lote publica mais de uma página, protege versões e mantém alterações independentes',async()=>{
+      const ids=Array.from({length:105},()=>randomUUID()),studio=randomUUID();
+      await client.query("INSERT INTO site_entries(id,segment,title,event_date,city,category,external_url,published,availability,available_at) SELECT id::uuid,'sports','Álbum em lote','2026-12-27'::date,'Barcarena','Corrida','https://banlek.com/album/abc-lote',false,'pending','2027-01-01T12:00:00Z'::timestamptz FROM unnest($1::text[]) AS t(id)",[ids]);
+      await client.query("INSERT INTO site_entries(id,segment,title,event_date,external_url) VALUES($1,'studio','Studio preservado','2026-12-27','https://example.com/studio')",[studio]);
+      const post=input=>website.POST(request('site',input));
+      const input={action:'album-bulk-update',segment:'sports',entries:ids.map(id=>({id,version:1})),published:true,availability:'available'};
+      assert.equal((await website.POST(request('site',input,false,''))).status,401);
+      assert.equal((await website.POST(publicRequest('site',input))).status,404);
+      const cross=request('site',input);cross.headers.set('origin','https://invalid.example');assert.equal((await website.POST(cross)).status,403);
+      for(const invalid of [{...input,entries:[]},{...input,entries:[input.entries[0],input.entries[0]]},{...input,published:'true'},{...input,availability:'yes'},{...input,availability:['available']},{...input,segment:'studio'},{...input,entries:Array(1001).fill(input.entries[0])},{action:input.action,segment:'sports',entries:input.entries}])assert.equal((await post(invalid)).status,400);
+      assert.equal((await post({...input,entries:[input.entries[0],{id:studio,version:1}]})).status,409);
+      assert.equal((await post({...input,entries:[input.entries[0],{...input.entries[1],version:99}]})).status,409);
+      assert.equal((await client.query('SELECT count(*) FROM site_entries WHERE id=ANY($1::uuid[]) AND published=true',[ids])).rows[0].count,'0');
+      assert.equal((await post({action:input.action,segment:'sports',entries:[input.entries[0]],published:true})).status,200);
+      const [first]=(await client.query('SELECT * FROM site_entries WHERE id=$1',[ids[0]])).rows;
+      assert.equal(first.availability,'pending');assert.equal(first.available_at.toISOString(),'2027-01-01T12:00:00.000Z');
+      assert.equal((await post(input)).status,409);
+      const fresh={...input,entries:input.entries.map((row,i)=>({...row,version:i===0?2:1}))};
+      assert.deepEqual(await (await post(fresh)).json(),{ok:true,updated:105});
+      const saved=(await client.query('SELECT *,event_date::text AS event_day FROM site_entries WHERE id=ANY($1::uuid[])',[ids])).rows;
+      assert.equal(saved.length,105);assert.ok(saved.every(row=>row.published&&row.availability==='available'&&row.available_at===null));
+      assert.ok(saved.every(row=>row.title==='Álbum em lote'&&row.event_day==='2026-12-27'&&row.city==='Barcarena'));
+      const next={...input,published:false,availability:'unknown',entries:saved.map(row=>({id:row.id,version:row.version}))};
+      const concurrent=await Promise.all([post(next),post(next)]);assert.deepEqual(concurrent.map(row=>row.status).sort(),[200,409]);
+      const [untouched]=(await client.query('SELECT * FROM site_entries WHERE id=$1',[studio])).rows;assert.equal(untouched.version,1);assert.equal(untouched.published,false);
+      await client.query('DELETE FROM site_entries WHERE id=ANY($1::uuid[])',[[...ids,studio]]);
+    });
   } finally {
     await closeDb?.();
     await client?.end();
