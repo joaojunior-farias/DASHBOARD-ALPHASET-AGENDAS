@@ -394,16 +394,6 @@ export function SportsArtwork({
           </div>
           <div className="sport-artwork-tools" data-reveal>
             <ArtworkEventPicker events={choices} selected={event} onSelect={selectEvent} />
-            <label className="sport-artwork-event-desktop">
-              Evento
-              <select value={event.id} onChange={(e) => selectEvent(e.target.value)}>
-                {choices.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.title} · {dateLabel(e.eventDate)}
-                  </option>
-                ))}
-              </select>
-            </label>
             <label className="sport-photo-picker">
               <ImagePlus size={27} />
               <strong>
