@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 1.6.1 — 2026-12-29
+
+- Identidade fixa do Esporte em tons escuros e laranja, com cards de destaque translúcidos e remoção da troca de tema.
+- Botão de voltar ao topo fixo no mobile, respeitando a área segura e com espaço reservado no rodapé.
+- Estudo de inscrições e Asaas documentado, com condições consultadas, margem, split, lotes e proposta dos três painéis; sem implementação financeira.
+
 ## 1.6.0 — 2026-12-29
 
 - Calendário abre no primeiro mês com corridas e navega somente entre meses com eventos publicados e futuros.
