@@ -12,6 +12,8 @@ import {
   Pause,
   Play,
   Route,
+  Ticket,
+  UsersRound,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SiteCalendarEvent } from "@/features/public-site/shared/company-model";
@@ -96,11 +98,11 @@ export function RaceCard({
         <span className="race-modality">{event.modality}</span>
         <h3>{event.title}</h3>
         <div className="race-date">
-          <CalendarDays size={17} />
+          <CalendarDays size={20} />
           <time dateTime={event.eventDate}>{dateLabel(event.eventDate)}</time>
         </div>
         <dl className="race-details">
-          {!featured && event.gatheringTime && (
+          {event.gatheringTime && (
             <div>
               <dt>
                 <Clock3 size={15} />
@@ -122,16 +124,11 @@ export function RaceCard({
               Local
             </dt>
             <dd>
-              {!featured && (
-                <>
-                  {event.location}
-                  <br />
-                </>
-              )}
-              {event.city}
+              {event.location}
+              {event.city && <span className="race-city">{event.city}</span>}
             </dd>
           </div>
-          {!featured && (
+          {event.distances && (
             <div>
               <dt>
                 <Route size={15} />
@@ -140,16 +137,22 @@ export function RaceCard({
               <dd>{event.distances}</dd>
             </div>
           )}
-          {event.organizer && (
-            <div>
-              <dt>Organizador</dt>
-              <dd>{event.organizer}</dd>
+          {kitPriceLabel(event.kitPriceCents) && (
+            <div className="race-kit">
+              <dt>
+                <Ticket size={16} />
+                Valor do kit
+              </dt>
+              <dd>{kitPriceLabel(event.kitPriceCents)}</dd>
             </div>
           )}
-          {kitPriceLabel(event.kitPriceCents) && (
-            <div>
-              <dt>Kit</dt>
-              <dd>{kitPriceLabel(event.kitPriceCents)}</dd>
+          {event.organizer && (
+            <div className="race-organizer">
+              <dt>
+                <UsersRound size={16} />
+                Organizador
+              </dt>
+              <dd>{event.organizer}</dd>
             </div>
           )}
         </dl>

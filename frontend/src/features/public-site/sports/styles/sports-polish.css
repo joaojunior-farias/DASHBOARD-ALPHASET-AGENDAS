@@ -242,7 +242,7 @@
     display: grid;
   }
   .race-featured-track {
-    grid-auto-columns: calc((100% - 12px) / 2);
+    grid-auto-columns: 100%;
     gap: 12px;
     align-items: stretch;
   }
@@ -260,31 +260,31 @@
     flex-shrink: 0;
   }
   .race-featured-card .race-card-body {
-    padding: 12px 11px;
+    padding: 20px;
     gap: 9px;
     flex: 1;
   }
   .race-featured-card h3 {
-    font-size: 15px;
+    font-size: 23px;
     line-height: 1.2;
     letter-spacing: -0.3px;
     min-height: 36px;
   }
   .race-timing {
-    font-size: 6px;
-    letter-spacing: 0.6px;
+    font-size: 10px;
+    letter-spacing: 1px;
   }
   .race-modality {
-    font-size: 8px;
-    padding: 5px 7px;
+    font-size: 11px;
+    padding: 6px 9px;
   }
   .race-date {
-    font-size: 10px;
+    font-size: 18px;
     gap: 5px;
   }
   .race-date svg {
-    width: 13px;
-    height: 13px;
+    width: 20px;
+    height: 20px;
   }
   .race-featured-card .race-details {
     gap: 8px;
@@ -294,19 +294,19 @@
     display: block;
   }
   .race-featured-card .race-details dt {
-    font-size: 8px;
+    font-size: 11px;
     margin-bottom: 3px;
   }
   .race-details dt svg {
-    width: 12px;
-    height: 12px;
+    width: 16px;
+    height: 16px;
   }
   .race-featured-card .race-details dd {
-    font-size: 10px;
+    font-size: 16px;
   }
   .race-featured-card .race-registration {
-    font-size: 10px;
-    padding: 9px;
+    font-size: 14px;
+    padding: 13px;
     gap: 5px;
     min-height: 44px;
     border-radius: 7px;

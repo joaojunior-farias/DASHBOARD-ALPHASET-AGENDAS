@@ -7,9 +7,9 @@ import { SportsSite } from "@/features/public-site/sports/sports-site";
 import { sportsToday } from "@/features/public-site/sports/sports-calendar-model";
 import type { SiteData } from "./company-model";
 
-export async function TestSportsPage({ page }: { page: "calendar" | "artwork" }) {
+export async function SportsPublicPage({ page }: { page: "calendar" | "artwork" }) {
   const incoming = await headers();
-  if (!isTestPreview() || requestSite(incoming)?.kind !== "site") notFound();
+  if (requestSite(incoming)?.kind !== "site") notFound();
   const response = await callBackend(incoming, "/api/site");
   if (!response.ok)
     return (
@@ -17,12 +17,7 @@ export async function TestSportsPage({ page }: { page: "calendar" | "artwork" })
         <h1>Não foi possível carregar os dados do ambiente de testes.</h1>
       </main>
     );
-  return (
-    <SportsSite
-      data={(await response.json()) as SiteData}
-      today={sportsToday()}
-      page={page}
-      preview={false}
-    />
-  );
+  const data = (await response.json()) as SiteData;
+  if (!isTestPreview() && data.settings.sportsPublished !== "true") notFound();
+  return <SportsSite data={data} today={sportsToday()} page={page} preview={false} />;
 }

@@ -40,7 +40,9 @@ export default async function Page({ params }: { params: Promise<{ segment: stri
         <div>
           <strong>Prévia de {segment === "esporte" ? "Esporte" : "Studio"}</strong>
           <p>
-            Esta é a página em desenvolvimento. Os visitantes veem a tela de site em construção.
+            {data.settings.sportsPublished === "true"
+              ? "O site de Esporte está publicado. Conteúdos publicados no gestor também ficam disponíveis aos visitantes."
+              : "Prévia interna. O site de Esporte permanece com a tela de construção até sua publicação pelo gestor."}
           </p>
         </div>
         <Link href="/site">Voltar ao painel</Link>

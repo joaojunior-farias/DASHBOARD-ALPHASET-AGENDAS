@@ -14,7 +14,8 @@
       "port": 3001,
       "publicDomain": null,
       "id": "86737636-858e-4cda-879b-dc6e75e1e4d8",
-      "installCommand": "npm ci --ignore-scripts && npm --prefix backend ci"
+      "installCommand": "npm ci --ignore-scripts && npm --prefix backend ci",
+      "preDeployCommand": ["npm --prefix backend run db:migrate"]
     },
     {
       "name": "gestor-homolog",

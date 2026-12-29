@@ -8,7 +8,7 @@ import { adminCookie, validAdminSession } from "../../../shared/auth/admin-sessi
 import { requestSite } from "../../../shared/http/request-context.js";
 import { readCookie } from "../../../shared/http/cookies.js";
 import { rateLimit } from "../../../shared/security/security.service.js";
-import { effectiveSiteSettings, parseVisualItems } from "../site.model.js";
+import { effectiveSiteSettings, parseVisualItems, sportsSitePublished } from "../site.model.js";
 import { maxSiteVideoBytes, siteVideoId, validVideoFile, videoByteRange } from "./video.model.js";
 
 const json = (error: string, status: number) =>
@@ -76,7 +76,10 @@ export async function GET(request: Request) {
       .select({ content: siteConfiguration.content })
       .from(siteConfiguration)
       .where(eq(siteConfiguration.id, "main"));
-    const settings = effectiveSiteSettings(stored?.content, !previewEnabled());
+    const settings = effectiveSiteSettings(
+      stored?.content,
+      !previewEnabled() && !sportsSitePublished(stored?.content),
+    );
     if (
       !parseVisualItems(settings.sportsWorkItems, false, 15, true)?.some(
         (item) => siteVideoId(item.imageUrl) === id,
