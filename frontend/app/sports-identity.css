@@ -121,7 +121,7 @@
 .sport-orbit-field.left .sport-orbits{margin:0 auto 0 -330px}
 .sport-orbit-field.left .sport-orbits span{animation-delay:-9s}
 .sport-preview .sport-access-card.calendar.sport-revealed{animation:sport-calendar-glow 4.8s ease-in-out infinite}
-.sport-instagram-track{padding-block:18px;margin-block:-18px}
+.sport-instagram-track{padding-block:18px;margin-block:-18px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-y:auto;touch-action:auto}
 .sport-instagram-card.sport-revealed{--instagram-lift:-8px;animation:sport-instagram-float 6s ease-in-out infinite}
 .sport-instagram-card:nth-child(3n+2){--instagram-lift:8px}
 .sport-preview .sport-action-motion{position:relative;isolation:isolate;overflow:hidden;animation:sport-action-breathe 4.6s ease-in-out infinite}
