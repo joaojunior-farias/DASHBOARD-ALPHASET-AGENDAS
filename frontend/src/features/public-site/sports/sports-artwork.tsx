@@ -14,7 +14,8 @@ import type {
   ArtworkFormat,
   PhotoAdjustment,
 } from "@/features/public-site/sports/sports-artwork-model";
-import { dateLabel } from "@/features/public-site/sports/sports-calendar-model";
+import { ArtworkEventPicker } from "./sports-artwork-event-picker";
+import { dateLabel, eventOrder } from "@/features/public-site/sports/sports-calendar-model";
 import "@/features/public-site/sports/styles/sports-artwork.css";
 function useArtImage(url: string) {
   const [image, setImage] = useState<HTMLImageElement | null>(null),
@@ -45,7 +46,7 @@ export function SportsArtwork({
   events: SiteCalendarEvent[];
   homeUrl?: string;
 }) {
-  const choices = events.filter((e) => e.published && e.artworkEnabled && !e.demo),
+  const choices = events.filter((e) => e.published && e.artworkEnabled && !e.demo).sort(eventOrder),
     [id, setId] = useState(choices[0]?.id || ""),
     [format, setFormat] = useState<ArtworkFormat>("story"),
     [photo, setPhoto] = useState<ImageBitmap | null>(null),
@@ -142,6 +143,16 @@ export function SportsArtwork({
     context.font = "600 20px system-ui";
     context.fillText("FOTOGRAFIA E FILMES ESPORTIVOS", 195, size.height - 22);
   }, [event, format, adjust, photo, frame.image, frameUrl, logo.image, size.width, size.height]);
+  function resetPhoto() {
+    pointer.current.clear();
+    gesture.current = null;
+    setAdjust(initialAdjustment);
+  }
+  function selectEvent(id: string) {
+    setId(id);
+    setDownloaded(false);
+    resetPhoto();
+  }
   async function choosePhoto(file?: File) {
     if (!file) return;
     const sequence = ++uploadSequence.current;
@@ -163,7 +174,8 @@ export function SportsArtwork({
         return;
       }
       setPhoto(image);
-      setAdjust(initialAdjustment);
+      setDownloaded(false);
+      resetPhoto();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Não foi possível abrir a foto.");
     } finally {
@@ -263,7 +275,7 @@ export function SportsArtwork({
                 aria-pressed={format === "story"}
                 onClick={() => {
                   setFormat("story");
-                  setAdjust(initialAdjustment);
+                  resetPhoto();
                 }}
               >
                 Stories · 9:16
@@ -272,12 +284,17 @@ export function SportsArtwork({
                 aria-pressed={format === "feed"}
                 onClick={() => {
                   setFormat("feed");
-                  setAdjust(initialAdjustment);
+                  resetPhoto();
                 }}
               >
                 Feed · 4:5
               </button>
             </div>
+            <p className="sport-artwork-touch-hint" aria-live="polite">
+              {photo
+                ? "Arraste a foto para ajustar. Use dois dedos para ampliar."
+                : "Escolha sua foto para montar a arte."}
+            </p>
             <canvas
               ref={canvas}
               width={size.width}
@@ -314,15 +331,10 @@ export function SportsArtwork({
             </p>
           </div>
           <div className="sport-artwork-tools" data-reveal>
-            <label>
+            <ArtworkEventPicker events={choices} selected={event} onSelect={selectEvent} />
+            <label className="sport-artwork-event-desktop">
               Evento
-              <select
-                value={event.id}
-                onChange={(e) => {
-                  setId(e.target.value);
-                  setAdjust(initialAdjustment);
-                }}
-              >
+              <select value={event.id} onChange={(e) => selectEvent(e.target.value)}>
                 {choices.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.title} · {dateLabel(e.eventDate)}
@@ -333,14 +345,27 @@ export function SportsArtwork({
             <label className="sport-photo-picker">
               <ImagePlus size={27} />
               <strong>
-                {loading ? "Preparando sua foto..." : photo ? "Trocar foto" : "Escolher minha foto"}
+                <span className="sport-artwork-desktop-label">
+                  {loading
+                    ? "Preparando sua foto..."
+                    : photo
+                      ? "Trocar foto"
+                      : "Escolher minha foto"}
+                </span>
+                <span className="sport-artwork-mobile-label">
+                  {loading ? "Abrindo…" : photo ? "Trocar foto" : "Minha foto"}
+                </span>
               </strong>
               <span>JPG, PNG ou WebP · até 15 MB</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 disabled={loading}
-                onChange={(e) => void choosePhoto(e.target.files?.[0])}
+                aria-label={photo ? "Trocar foto" : "Escolher minha foto"}
+                onChange={(e) => {
+                  void choosePhoto(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
               />
             </label>
             {(
@@ -384,13 +409,10 @@ export function SportsArtwork({
                 />
               </label>
             ))}
-            <button
-              className="sport-artwork-reset"
-              disabled={!photo}
-              onClick={() => setAdjust(initialAdjustment)}
-            >
+            <button className="sport-artwork-reset" disabled={!photo} onClick={resetPhoto}>
               <RotateCcw size={16} />
-              Centralizar e redefinir
+              <span className="sport-artwork-desktop-label">Centralizar e redefinir</span>
+              <span className="sport-artwork-mobile-label">Redefinir</span>
             </button>
             {frameUrl && !frame.image && !frame.error && (
               <p role="status" className="sport-artwork-feedback">
@@ -413,7 +435,12 @@ export function SportsArtwork({
               onClick={() => void download()}
             >
               <Download size={18} />
-              {downloading ? "Gerando PNG..." : "Baixar minha arte"}
+              <span className="sport-artwork-desktop-label">
+                {downloading ? "Gerando PNG..." : "Baixar minha arte"}
+              </span>
+              <span className="sport-artwork-mobile-label">
+                {downloading ? "Gerando…" : "Baixar"}
+              </span>
             </button>
             {downloaded && (
               <p role="status" className="sport-artwork-feedback">

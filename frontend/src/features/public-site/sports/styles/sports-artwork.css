@@ -215,3 +215,275 @@
   border-radius: 8px;
   line-height: 1.7;
 }
+
+.sport-artwork-event-mobile,
+.sport-artwork-mobile-label,
+.sport-artwork-preview > .sport-artwork-touch-hint {
+  display: none;
+}
+.sport-photo-picker strong > .sport-artwork-desktop-label {
+  font: inherit;
+  color: inherit;
+}
+.sport-artwork-event-dialog {
+  width: min(520px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 20px;
+  background: #211910;
+  color: var(--sp-ink);
+  border: 1px solid var(--sp-line);
+  border-radius: 18px;
+  overflow: auto;
+}
+.sport-artwork-event-dialog::backdrop {
+  background: #101510b8;
+}
+.sport-artwork-event-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.sport-artwork-event-dialog h2 {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+.sport-artwork-event-dialog header button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--sp-line);
+  border-radius: 10px;
+  background: var(--sp-bg);
+  color: inherit;
+}
+.sport-artwork-event-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.sport-artwork-event-dialog input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  border: 1px solid var(--sp-line);
+  border-radius: 9px;
+}
+.sport-artwork-event-options {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.sport-artwork-event-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 62px;
+  padding: 12px;
+  background: var(--sp-bg);
+  color: var(--sp-ink);
+  border: 1px solid var(--sp-line);
+  border-radius: 10px;
+  text-align: left;
+}
+.sport-artwork-event-options strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sport-artwork-event-options time {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--sp-muted);
+}
+.sport-artwork-event-options [aria-pressed="true"] {
+  border-color: var(--sp-accent-deep);
+}
+.sport-artwork-event-more {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  border: 1px solid var(--sp-line);
+  border-radius: 9px;
+  background: var(--sp-soft);
+  color: var(--sp-ink);
+  font-weight: 700;
+}
+@media (max-width: 760px) {
+  .sport-preview[data-page="artwork"] .sport-main {
+    padding-top: 12px;
+  }
+  .sport-artwork {
+    margin-bottom: 28px;
+  }
+  .sport-artwork > .race-back {
+    margin-bottom: 12px;
+  }
+  .sport-artwork-intro {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sport-artwork-intro h1 {
+    font-size: 26px;
+    margin: 0;
+    letter-spacing: -0.7px;
+  }
+  .sport-artwork-intro .sport-section-label,
+  .sport-artwork-intro p {
+    display: none;
+  }
+  .sport-artwork-layout {
+    gap: 10px;
+  }
+  .sport-artwork-preview {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .sport-artwork-formats {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .sport-artwork-preview > p:not(.sport-artwork-touch-hint) {
+    display: none;
+  }
+  .sport-artwork-preview > .sport-artwork-touch-hint {
+    display: block;
+    order: -1;
+    font-size: 11px;
+    text-align: center;
+    margin: 0 0 8px;
+    line-height: 1.5;
+    color: var(--sp-ink);
+  }
+  .sport-artwork-preview canvas {
+    max-width: 100%;
+    max-height: max(240px, calc(100svh - 390px));
+    border-radius: 12px;
+  }
+  .sport-artwork-tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+    border-radius: 14px;
+  }
+  .sport-artwork-event-mobile {
+    display: block;
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  .sport-artwork-event-button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 48px;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--sp-line);
+    border-radius: 9px;
+    background: var(--sp-bg);
+    color: var(--sp-ink);
+    text-align: left;
+  }
+  .sport-artwork-event-button span {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .sport-artwork-event-button strong {
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+  .sport-artwork-event-button time {
+    font-size: 10px;
+    color: var(--sp-muted);
+  }
+  .sport-artwork-event-button svg {
+    flex-shrink: 0;
+  }
+  .sport-artwork-tools > .sport-artwork-event-desktop,
+  .sport-artwork-tools > .sport-artwork-range,
+  .sport-artwork-desktop-label {
+    display: none;
+  }
+  .sport-artwork-mobile-label {
+    display: inline;
+  }
+  .sport-artwork-tools > .sport-photo-picker {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: row;
+    gap: 5px;
+    padding: 8px 4px;
+    min-height: 44px;
+    border: 1px solid var(--sp-line);
+    border-radius: 9px;
+    background: var(--sp-bg);
+  }
+  .sport-photo-picker > span,
+  .sport-photo-picker > svg {
+    display: none;
+  }
+  .sport-photo-picker strong > .sport-artwork-mobile-label {
+    font-size: 11px;
+    font-weight: 750;
+    color: var(--sp-ink);
+  }
+  .sport-artwork-reset,
+  .sport-artwork-download {
+    min-width: 0;
+    min-height: 44px;
+    font-size: clamp(11px, 3vw, 12px);
+    line-height: 1.25;
+    gap: 4px;
+    padding: 8px 4px;
+    white-space: normal;
+  }
+  .sport-artwork-tools .sport-artwork-mobile-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .sport-artwork-reset {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .sport-artwork-download {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .sport-artwork-reset svg,
+  .sport-artwork-download svg {
+    width: 15px;
+    height: 15px;
+  }
+  .sport-artwork-tools > p,
+  .sport-artwork-tools > small {
+    grid-column: 1 / -1;
+  }
+  .sport-artwork-tools > small {
+    font-size: 9px;
+    line-height: 1.4;
+  }
+}

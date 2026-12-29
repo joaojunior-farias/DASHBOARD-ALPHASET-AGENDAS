@@ -180,8 +180,30 @@
   .sport-preview[data-page="calendar"] .race-calendar-intro h1 {
     font-size: 38px;
   }
-  .sport-preview[data-page="artwork"] .sport-artwork-intro h1 {
-    font-size: 49px;
+  .sport-preview[data-page="artwork"] .sport-main > .sport-artwork {
+    padding: 12px 12px 24px;
+  }
+  .sport-preview[data-page="artwork"] .sport-artwork-reset,
+  .sport-preview[data-page="artwork"] .sport-artwork-download {
+    font-size: clamp(11px, 3vw, 12px);
+    font-weight: 750;
+    line-height: 1.25;
+  }
+  .sport-preview[data-page="artwork"] .sport-artwork-formats button {
+    font-size: 12px;
+    font-weight: 750;
+  }
+  .sport-preview[data-page="artwork"] .sport-artwork-intro {
+    position: absolute;
+    margin: 0;
+  }
+  .sport-preview[data-page="artwork"] .sport-artwork-preview {
+    background: transparent;
+    box-shadow: none;
+  }
+  .sport-preview[data-page="artwork"] [data-reveal] {
+    opacity: 1;
+    translate: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
