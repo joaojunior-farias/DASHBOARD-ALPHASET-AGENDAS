@@ -14,7 +14,8 @@ export function SiteArtworkManager({
   reload: () => Promise<void>;
 }) {
   const events = data.calendarEvents || [],
-    [selected, setSelected] = useState(events[0]?.id || "");
+    [selected, setSelected] = useState(events[0]?.id || ""),
+    [savedFor, setSavedFor] = useState("");
   const event = events.find((e) => e.id === selected) || events[0];
   return (
     <section>
@@ -41,7 +42,13 @@ export function SiteArtworkManager({
         <>
           <label className="site-event-picker">
             Evento
-            <select value={event.id} onChange={(e) => setSelected(e.target.value)}>
+            <select
+              value={event.id}
+              onChange={(e) => {
+                setSelected(e.target.value);
+                setSavedFor("");
+              }}
+            >
               {events.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.title} · {dateLabel(e.eventDate)}
@@ -50,7 +57,19 @@ export function SiteArtworkManager({
               ))}
             </select>
           </label>
-          <ArtworkForm key={event.id + ":" + event.version} event={event} reload={reload} />
+          {savedFor === event.id && (
+            <p role="status" className="site-form-notice">
+              Arte Eu Vou salva. As molduras abaixo estão vinculadas a este evento. Abra a prévia
+              para conferir.
+            </p>
+          )}
+          <ArtworkForm
+            key={event.id + ":" + event.version}
+            event={event}
+            reload={reload}
+            changed={() => setSavedFor("")}
+            saved={() => setSavedFor(event.id)}
+          />
         </>
       ) : (
         <div className="site-manager-empty">
@@ -62,32 +81,49 @@ export function SiteArtworkManager({
     </section>
   );
 }
-function ArtworkForm({ event, reload }: { event: SiteCalendarEvent; reload: () => Promise<void> }) {
+function ArtworkForm({
+  event,
+  reload,
+  changed,
+  saved,
+}: {
+  event: SiteCalendarEvent;
+  reload: () => Promise<void>;
+  changed: () => void;
+  saved: () => void;
+}) {
   const { busy, error, submit } = useSubmit(),
     [enabled, setEnabled] = useState(Boolean(event.artworkEnabled)),
     [ids, setIds] = useState({
       story: event.storyAssetId || null,
       feed: event.feedAssetId || null,
     }),
-    [uploading, setUploading] = useState(false),
-    [notice, setNotice] = useState(""),
-    [saved, setSaved] = useState(false);
+    [uploading, setUploading] = useState<"story" | "feed" | null>(null),
+    [notice, setNotice] = useState({ story: "", feed: "" }),
+    [previews, setPreviews] = useState<{ story: string; feed: string }>({ story: "", feed: "" }),
+    [dirty, setDirty] = useState(false);
+  function markChanged() {
+    setDirty(true);
+    changed();
+  }
   async function upload(file: File | undefined, format: "story" | "feed") {
     if (!file) return;
-    setUploading(true);
-    setNotice("");
-    setSaved(false);
+    setUploading(format);
+    setNotice((v) => ({ ...v, [format]: "" }));
+    changed();
     try {
       const image = await prepareSiteImage(file, format);
+      setPreviews((v) => ({ ...v, [format]: image }));
       const result = await apiRequest<{ url: string }>({ action: "asset", image }, "/api/site");
-      setIds((v) => ({
-        ...v,
-        [format]: new URL(result.url, location.origin).searchParams.get("id"),
-      }));
+      const id = new URL(result.url, location.origin).searchParams.get("id");
+      if (!id) throw new Error("Não foi possível confirmar o envio. Tente novamente.");
+      setIds((v) => ({ ...v, [format]: id }));
+      markChanged();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Reenvie o PNG.");
+      setPreviews((v) => ({ ...v, [format]: "" }));
+      setNotice((v) => ({ ...v, [format]: e instanceof Error ? e.message : "Reenvie o PNG." }));
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   }
   return (
@@ -96,6 +132,8 @@ function ArtworkForm({ event, reload }: { event: SiteCalendarEvent; reload: () =
       onSubmit={(e) =>
         void submit(e, async () => {
           if (uploading) throw new Error("Aguarde o envio da moldura.");
+          if (notice.story || notice.feed)
+            throw new Error("Corrija ou cancele o envio com erro antes de salvar.");
           await apiRequest(
             {
               action: "calendar-artwork",
@@ -108,7 +146,7 @@ function ArtworkForm({ event, reload }: { event: SiteCalendarEvent; reload: () =
             "/api/site",
           );
           await reload();
-          setSaved(true);
+          saved();
         })
       }
     >
@@ -119,7 +157,7 @@ function ArtworkForm({ event, reload }: { event: SiteCalendarEvent; reload: () =
           checked={enabled}
           onChange={(e) => {
             setEnabled(e.target.checked);
-            setSaved(false);
+            markChanged();
           }}
         />
         Habilitar Eu Vou para este evento
@@ -130,6 +168,11 @@ function ArtworkForm({ event, reload }: { event: SiteCalendarEvent; reload: () =
           calendário.
         </p>
       )}
+      {dirty && (
+        <p role="status" className="site-form-notice">
+          Alterações ainda não publicadas. Confira as prévias e clique em Salvar Arte Eu Vou.
+        </p>
+      )}
       <p>
         Sem moldura personalizada, o site usa o modelo laranja e preto da Alpha. Para usar sua arte,
         envie um PNG com transparência na área em que a foto do atleta deve aparecer.
@@ -138,10 +181,10 @@ function ArtworkForm({ event, reload }: { event: SiteCalendarEvent; reload: () =
         {(["story", "feed"] as const).map((format) => (
           <fieldset className="site-cover-field" key={format}>
             <legend>{format === "story" ? "Stories · 1080 × 1920" : "Feed · 1080 × 1350"}</legend>
-            {ids[format] ? (
+            {previews[format] || ids[format] ? (
               <img
-                src={`/api/site/imagem?id=${ids[format]}`}
-                alt={`Moldura ${format}`}
+                src={previews[format] || `/api/site/imagem?id=${ids[format]}`}
+                alt={`Prévia da moldura ${format === "story" ? "Stories" : "Feed"}`}
                 className="site-transparent-image"
               />
             ) : (
@@ -156,38 +199,61 @@ function ArtworkForm({ event, reload }: { event: SiteCalendarEvent; reload: () =
               <input
                 type="file"
                 accept="image/png"
-                disabled={uploading || busy}
-                onChange={(e) => void upload(e.target.files?.[0], format)}
+                disabled={Boolean(uploading) || busy}
+                aria-label={`Enviar moldura ${format === "story" ? "Stories" : "Feed"}`}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  void upload(file, format);
+                }}
               />
             </label>
             {ids[format] && (
               <button
                 type="button"
                 className="button outline"
+                disabled={Boolean(uploading) || busy}
                 onClick={() => {
                   setIds((v) => ({ ...v, [format]: null }));
-                  setSaved(false);
+                  setPreviews((v) => ({ ...v, [format]: "" }));
+                  markChanged();
                 }}
               >
                 Usar modelo Alpha
               </button>
             )}
-            <small>PNG nas medidas indicadas, até 2 MB após otimização.</small>
+            {uploading === format && <p role="status">Preparando e enviando moldura…</p>}
+            {notice[format] && (
+              <div className="site-artwork-upload-error">
+                <p role="alert" className="error">
+                  {notice[format]}
+                </p>
+                <button
+                  type="button"
+                  className="button outline"
+                  onClick={() => setNotice((v) => ({ ...v, [format]: "" }))}
+                >
+                  Cancelar este envio
+                </button>
+              </div>
+            )}
+            <small>
+              PNG com transparência de exatamente{" "}
+              {format === "story" ? "1080 × 1920 pixels (9:16)" : "1080 × 1350 pixels (4:5)"}. Até 2
+              MB após otimização. Arquivos em outras medidas serão recusados.
+            </small>
           </fieldset>
         ))}
       </div>
-      {notice && (
-        <p role="alert" className="error">
-          {notice}
-        </p>
-      )}
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      {saved && <p role="status">Arte Eu Vou salva.</p>}
-      <button className="button primary" disabled={busy || uploading}>
+      <button
+        className="button primary"
+        disabled={busy || Boolean(uploading) || Boolean(notice.story || notice.feed)}
+      >
         {uploading ? "Enviando..." : busy ? "Salvando..." : "Salvar Arte Eu Vou"}
       </button>
     </form>

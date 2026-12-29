@@ -22,7 +22,7 @@ export function serviceAuthorization(internal: string | undefined, publicRead: s
       const path = new URL(request.url).pathname;
       if (
         request.method === "GET" &&
-        ["/api/site", "/api/site/imagem", "/api/site/video"].includes(path)
+        ["/api/site", "/api/site/imagem", "/api/site/video", "/api/site/cartaz"].includes(path)
       )
         return "public";
     }

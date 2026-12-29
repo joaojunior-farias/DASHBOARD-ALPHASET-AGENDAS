@@ -386,6 +386,11 @@ export function SportsArtwork({ events }: { events: SiteCalendarEvent[] }) {
               <RotateCcw size={16} />
               Centralizar e redefinir
             </button>
+            {frameUrl && !frame.image && !frame.error && (
+              <p role="status" className="sport-artwork-feedback">
+                Carregando moldura {format === "story" ? "Stories" : "Feed"}…
+              </p>
+            )}
             {frame.error && (
               <p role="alert" className="sport-artwork-error">
                 A moldura deste formato não carregou. Tente o outro formato ou recarregue a página.

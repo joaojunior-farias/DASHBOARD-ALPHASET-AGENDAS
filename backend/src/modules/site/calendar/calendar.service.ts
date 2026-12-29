@@ -7,10 +7,18 @@ import { calendarValues } from "./calendar.model.js";
 const json = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } });
 const assetUrl = (id: string | null) => (id ? `/api/site/imagem?id=${id}` : "");
-export async function siteCalendarData() {
+export async function siteCalendarData(publicOnly = false) {
   const rows = await getDb()
     .select()
     .from(siteCalendarEvents)
+    .where(
+      publicOnly
+        ? and(
+            eq(siteCalendarEvents.published, true),
+            gte(siteCalendarEvents.eventDate, todayInBelem()),
+          )
+        : undefined,
+    )
     .orderBy(
       asc(siteCalendarEvents.eventDate),
       asc(siteCalendarEvents.startTime),
@@ -35,15 +43,6 @@ export async function calendarMutation(input: Record<string, unknown>) {
   const id = input.id,
     version = Number(input.version),
     db = getDb();
-  const values = input.action === "calendar-save" ? calendarValues(input) : null;
-  if (input.action === "calendar-save" && !values)
-    return json(
-      {
-        error:
-          "Confira nome, data, modalidade, horários, local, percursos e WhatsApp com DDI e DDD.",
-      },
-      400,
-    );
   return db.transaction(async (tx) => {
     // All calendar writes share a lock so concurrent highlights cannot exceed four.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('site-calendar',0))`);
@@ -126,7 +125,22 @@ export async function calendarMutation(input: Record<string, unknown>) {
         .where(eq(siteCalendarEvents.id, id));
       return json({ ok: true });
     }
-    if (input.action !== "calendar-save" || !values) return json({ error: "Ação inválida." }, 400);
+    if (input.action !== "calendar-save") return json({ error: "Ação inválida." }, 400);
+    // Clientes anteriores podem salvar sem conhecer os campos novos, preservando seus valores.
+    const values = calendarValues({
+      kitPriceCents: existing?.kitPriceCents ?? null,
+      organizer: existing?.organizer ?? "",
+      registrationStatus: existing?.registrationStatus ?? "open",
+      ...input,
+    });
+    if (!values)
+      return json(
+        {
+          error:
+            "Confira os dados do evento, o valor do kit e o status das inscrições. Inscrições abertas exigem WhatsApp com DDI e DDD.",
+        },
+        400,
+      );
     if (
       values.coverAssetId &&
       !(

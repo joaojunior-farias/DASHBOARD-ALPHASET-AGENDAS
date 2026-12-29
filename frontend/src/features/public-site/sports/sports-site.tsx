@@ -1,4 +1,5 @@
 "use client";
+import { useSportsToday } from "./use-sports-today";
 
 import Link from "next/link";
 import {
@@ -233,7 +234,7 @@ function SportsEventCard({
 
 export function SportsSite({
   data,
-  today,
+  today: initialToday,
   page = "home",
   preview = true,
 }: {
@@ -247,6 +248,7 @@ export function SportsSite({
   const [dark, setDark] = useState(false),
     [drawer, setDrawer] = useState(false),
     [reduceMotion, setReduceMotion] = useState(false);
+  const today = useSportsToday(initialToday);
   const [eventDate, setEventDate] = useState(""),
     [platform, setPlatform] = useState<AlbumPlatform>("");
   const [query, setQuery] = useState(""),
@@ -317,7 +319,9 @@ export function SportsSite({
   const events = sportsEvents(data.entries, s.sportsDemoEvents !== "false").filter((entry) =>
     matchesAlbum(entry, query, eventDate, platform),
   );
-  const publishedCalendar = (data.calendarEvents || []).filter((event) => event.published);
+  const publishedCalendar = (data.calendarEvents || []).filter(
+    (event) => event.published && event.eventDate >= today,
+  );
   const calendarEvents =
     data.calendarEvents === undefined ? calendarExamples(today) : publishedCalendar;
   const homeUrl = preview ? "/site/previa/esporte" : "/esporte";

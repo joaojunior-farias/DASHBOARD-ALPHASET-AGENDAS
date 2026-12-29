@@ -1174,3 +1174,16 @@
   border: 1px solid #f8c49f;
   box-shadow: 0 8px 24px #281d1612;
 }
+
+.site-artwork-frames .site-transparent-image {
+  width: min(100%, 240px);
+  height: auto;
+  max-height: 360px;
+  object-fit: contain;
+  border: 1px solid #ddd;
+}
+.site-artwork-frames [role="alert"],
+.site-artwork-frames [role="status"] {
+  width: 100%;
+  margin: 0;
+}

@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.3.0 — 2026-12-29
+
+- Calendário esportivo com valor de kit e organizador opcionais.
+- Inscrições abertas, em breve ou encerradas; reabertura de lotes sem bloquear as artes Eu Vou.
+- Conclusão automática no dia seguinte em Belém, com histórico preservado no gestor e retirada do site.
+- Cartaz ampliado com download de imagens enviadas ou URLs HTTPS públicas.
+- Molduras Eu Vou com validação estrita de dimensões, erros junto ao campo, prévia e confirmação de salvamento.
+- Migrações aditivas para os novos campos, aplicadas inicialmente apenas em desenvolvimento.
+
 ## 1.2.0 — 2026-12-29
 
 - Execução local de backend, gestor, agenda e sites com seleção de módulos e atualização ao salvar.

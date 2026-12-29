@@ -5,6 +5,7 @@ type Endpoint =
   | "/api/monitoramento"
   | "/api/seguranca"
   | "/api/site"
+  | "/api/site/cartaz"
   | "/api/site/imagem"
   | "/api/site/video"
   | "/api/clientes"
@@ -54,7 +55,10 @@ export async function callBackend(
 ) {
   const site = requestSite(incoming);
   const publicEndpoint =
-    endpoint === "/api/site" || endpoint === "/api/site/imagem" || endpoint === "/api/site/video";
+    endpoint === "/api/site" ||
+    endpoint === "/api/site/imagem" ||
+    endpoint === "/api/site/video" ||
+    endpoint === "/api/site/cartaz";
   const allowed =
     site &&
     (publicEndpoint
@@ -124,6 +128,10 @@ export async function callBackend(
     const contentType = upstream.headers.get("content-type");
     if (contentType) responseHeaders.set("Content-Type", contentType);
     responseHeaders.set("X-Content-Type-Options", "nosniff");
+    if (endpoint === "/api/site/cartaz") {
+      const disposition = upstream.headers.get("content-disposition");
+      if (disposition) responseHeaders.set("Content-Disposition", disposition);
+    }
     if (endpoint === "/api/site/video")
       for (const name of ["Content-Length", "Content-Range", "Accept-Ranges"]) {
         const value = upstream.headers.get(name);
