@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.5.0 — 2026-12-29
+
+- Compartilhamento da arte Eu Vou como PNG com a foto aplicada, pelo menu do celular, incluindo WhatsApp.
+- Download e envio liberados somente com foto e composição atual pronta; orientação para navegadores sem suporte a arquivos.
+- Botão para compartilhar o evento ao lado da inscrição, com link direto ao mês e aos detalhes do evento.
+- Alternativa de copiar o link quando o compartilhamento nativo não está disponível.
+
 ## 1.4.1 — 2026-12-29
 
 - Destaques compactos no celular, no tamanho dos cards de fotos, com nome, data, percurso e acesso aos detalhes no calendário.

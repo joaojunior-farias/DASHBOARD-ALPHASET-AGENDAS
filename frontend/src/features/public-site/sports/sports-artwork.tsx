@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { SportsWords, SportsOrbits } from "@/features/public-site/sports/sports-motion";
-import { ArrowLeft, Download, ImagePlus, Move, RotateCcw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Download, ImagePlus, Move, RotateCcw, Share2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { SiteCalendarEvent } from "@/features/public-site/shared/company-model";
 import {
   artworkFileError,
@@ -14,6 +14,8 @@ import type {
   ArtworkFormat,
   PhotoAdjustment,
 } from "@/features/public-site/sports/sports-artwork-model";
+import { artworkFilename, createArtworkFile } from "./sports-artwork-export";
+import { shareArtworkFile } from "./sports-sharing-model";
 import { ArtworkEventPicker } from "./sports-artwork-event-picker";
 import { dateLabel, eventOrder } from "@/features/public-site/sports/sports-calendar-model";
 import "@/features/public-site/sports/styles/sports-artwork.css";
@@ -54,7 +56,9 @@ export function SportsArtwork({
     [error, setError] = useState(""),
     [loading, setLoading] = useState(false),
     [downloading, setDownloading] = useState(false),
-    [downloaded, setDownloaded] = useState(false);
+    [downloaded, setDownloaded] = useState(false),
+    [sharing, setSharing] = useState(false),
+    [shareFeedback, setShareFeedback] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null),
     pointer = useRef(new Map<number, { x: number; y: number }>()),
     gesture = useRef<{ distance: number; zoom: number } | null>(null),
@@ -64,6 +68,18 @@ export function SportsArtwork({
     frame = useArtImage(frameUrl),
     logo = useArtImage("/alpha-set.png"),
     size = artworkSize(format);
+  const source = useMemo(
+    () => ({}),
+    [event, format, adjust, photo, frame.image, frameUrl, logo.image, loading],
+  );
+  const [prepared, setPrepared] = useState<{ source: object; file: File } | null>(null),
+    [exportFailure, setExportFailure] = useState<{ source: object; message: string } | null>(null);
+  const exportFile =
+    photo && !loading && (!frameUrl || frame.image) && prepared?.source === source
+      ? prepared.file
+      : null;
+  const exportError = exportFailure?.source === source ? exportFailure.message : "";
+  const busy = loading || downloading || sharing;
   useEffect(() => () => photo?.close(), [photo]);
   useEffect(
     () => () => {
@@ -143,6 +159,36 @@ export function SportsArtwork({
     context.font = "600 20px system-ui";
     context.fillText("FOTOGRAFIA E FILMES ESPORTIVOS", 195, size.height - 22);
   }, [event, format, adjust, photo, frame.image, frameUrl, logo.image, size.width, size.height]);
+  useEffect(() => {
+    setShareFeedback("");
+    if (!photo || loading || !event || (frameUrl && !frame.image)) return;
+    let active = true;
+    // Prepara o arquivo após o desenho. Assim o toque em compartilhar mantém a
+    // ativação exigida pelo navegador e o PNG não é refeito a cada movimento.
+    const timer = setTimeout(() => {
+      const target = canvas.current;
+      if (!target) return;
+      void createArtworkFile(target, {
+        hasPhoto: Boolean(photo),
+        frameReady: !frameUrl || Boolean(frame.image),
+        filename: artworkFilename(event.title, format),
+      })
+        .then((file) => {
+          if (active) setPrepared({ source, file });
+        })
+        .catch((error) => {
+          if (active)
+            setExportFailure({
+              source,
+              message: error instanceof Error ? error.message : "Não foi possível preparar a arte.",
+            });
+        });
+    }, 160);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [source]);
   function resetPhoto() {
     pointer.current.clear();
     gesture.current = null;
@@ -221,35 +267,45 @@ export function SportsArtwork({
     pointer.current.delete(e.pointerId);
     gesture.current = null;
   }
-  async function download() {
-    if (!canvas.current || !photo || !event || (frameUrl && !frame.image)) return;
+  function download() {
+    if (!exportFile || !photo || busy) return;
     setDownloading(true);
     setDownloaded(false);
     setError("");
     try {
-      const blob = await new Promise<Blob>((resolve, reject) =>
-        canvas.current!.toBlob(
-          (value) => (value ? resolve(value) : reject(new Error("Não foi possível gerar o PNG."))),
-          "image/png",
-        ),
-      );
-      const url = URL.createObjectURL(blob),
+      const url = URL.createObjectURL(exportFile),
         link = document.createElement("a");
       link.href = url;
-      link.download = `alpha-set-eu-vou-${event.title
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9]+/gi, "-")
-        .slice(0, 70)}-${format}.png`;
+      link.download = exportFile.name;
       link.click();
       setDownloaded(true);
       setTimeout(() => URL.revokeObjectURL(url), 30000);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Não foi possível baixar. Tente outra foto.");
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Não foi possível baixar a arte.");
     } finally {
       setDownloading(false);
     }
   }
+  async function sendArtwork() {
+    if (!photo || !exportFile || busy) return;
+    setSharing(true);
+    setShareFeedback("");
+    setError("");
+    try {
+      const result = await shareArtworkFile(exportFile, Boolean(photo), navigator);
+      if (result === "unavailable")
+        setShareFeedback(
+          "Este navegador não permite enviar arquivos. Baixe a arte e anexe a imagem no WhatsApp.",
+        );
+    } catch {
+      setError(
+        "Não foi possível abrir o compartilhamento. Tente novamente ou baixe a arte para anexar no WhatsApp.",
+      );
+    } finally {
+      setSharing(false);
+    }
+  }
+
   return (
     <section className="sport-artwork sport-orbit-section" id="sport-artwork">
       <SportsOrbits side="left" follow />
@@ -301,7 +357,13 @@ export function SportsArtwork({
               height={size.height}
               aria-label={`Prévia da arte de ${event.title}`}
               tabIndex={photo ? 0 : -1}
-              style={{ touchAction: photo ? "none" : "pan-y" }}
+              style={{
+                touchAction: photo ? "none" : "pan-y",
+                WebkitTouchCallout: photo ? "default" : "none",
+              }}
+              onContextMenu={(event) => {
+                if (!photo) event.preventDefault();
+              }}
               onPointerDown={pointerDown}
               onPointerMove={pointerMove}
               onPointerUp={pointerUp}
@@ -431,7 +493,7 @@ export function SportsArtwork({
             )}
             <button
               className="sport-artwork-download"
-              disabled={!photo || loading || downloading || Boolean(frameUrl && !frame.image)}
+              disabled={!exportFile || busy}
               onClick={() => void download()}
             >
               <Download size={18} />
@@ -442,14 +504,48 @@ export function SportsArtwork({
                 {downloading ? "Gerando…" : "Baixar"}
               </span>
             </button>
+            <button
+              type="button"
+              className="sport-artwork-share"
+              disabled={!exportFile || busy}
+              onClick={() => void sendArtwork()}
+            >
+              <Share2 size={18} />
+              {sharing ? "Abrindo compartilhamento…" : "Enviar arte pelo WhatsApp"}
+            </button>
+            {!photo && (
+              <p className="sport-artwork-export-note">
+                Coloque sua foto para liberar o download e o envio da arte.
+              </p>
+            )}
+            {photo && !exportFile && !loading && !exportError && (!frameUrl || frame.image) && (
+              <p role="status" className="sport-artwork-feedback">
+                Preparando a arte…
+              </p>
+            )}
+            {exportError && (
+              <p role="alert" className="sport-artwork-error">
+                {exportError}
+              </p>
+            )}
+            {shareFeedback && (
+              <p role="status" className="sport-artwork-feedback">
+                {shareFeedback}
+              </p>
+            )}
+            {exportFile && !shareFeedback && (
+              <p className="sport-artwork-export-note">
+                No menu de compartilhamento, escolha o WhatsApp para enviar a imagem.
+              </p>
+            )}
             {downloaded && (
               <p role="status" className="sport-artwork-feedback">
                 PNG gerado. Confira os downloads do seu navegador.
               </p>
             )}
             <small>
-              Sua foto e a montagem ficam no seu dispositivo. O download não envia uma cópia para a
-              Alpha.
+              Sua foto e a montagem ficam no seu dispositivo. A Alpha não recebe uma cópia da sua
+              arte.
             </small>
           </div>
         </div>
