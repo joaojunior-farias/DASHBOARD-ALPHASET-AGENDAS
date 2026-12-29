@@ -21,22 +21,21 @@ import type { SiteCalendarEvent } from "@/features/public-site/shared/company-mo
 import {
   calendarEventPath,
   racesByDate,
-  calendarWhatsapp,
+  raceMonths,
   dateLabel,
   kitPriceLabel,
-  registrationLabel,
   isThisWeek,
   monthLabel,
   monthRaces,
-  shiftMonth,
   upcomingRaces,
 } from "@/features/public-site/sports/sports-calendar-model";
+import { RaceRegistration } from "./sports-registration";
 import { RaceEventShare } from "./sports-event-share";
 import { RacePoster } from "./sports-poster";
 const calendarUrl = "/site/previa/esporte/calendario";
 export { calendarUrl };
 
-function RaceCover({ event }: { event: SiteCalendarEvent }) {
+function RaceCover({ event, phone }: { event: SiteCalendarEvent; phone: string }) {
   const [failed, setFailed] = useState(false);
   return (
     <div className={`race-cover ${event.demo ? "race-cover-example" : ""}`}>
@@ -61,22 +60,8 @@ function RaceCover({ event }: { event: SiteCalendarEvent }) {
         </div>
       )}
       {event.demo && <small className="race-example-label">Demonstração</small>}
-      {event.coverUrl && !failed && !event.demo && <RacePoster event={event} />}
+      {event.coverUrl && !failed && !event.demo && <RacePoster event={event} phone={phone} />}
     </div>
-  );
-}
-function Registration({ event, phone }: { event: SiteCalendarEvent; phone: string }) {
-  const href = calendarWhatsapp(event.whatsapp || phone, event);
-  if (!href)
-    return (
-      <span className="race-registration race-registration-inactive">
-        {registrationLabel(event)}
-      </span>
-    );
-  return (
-    <a className="race-registration" href={href} target="_blank" rel="noopener noreferrer">
-      Inscrever-se <ArrowUpRight size={17} />
-    </a>
   );
 }
 export function RaceCard({
@@ -101,7 +86,7 @@ export function RaceCard({
       tabIndex={featured ? undefined : -1}
       className={`race-card${featured ? " race-featured-card" : ""}${mobileHidden ? " race-mobile-hidden" : ""}`}
     >
-      <RaceCover key={event.coverUrl} event={event} />
+      <RaceCover key={event.coverUrl} event={event} phone={phone} />
       <div className="race-card-body">
         <div className="race-card-heading">
           {featured && (
@@ -185,7 +170,7 @@ export function RaceCard({
           </div>
         )}
         <div className="race-actions">
-          <Registration event={event} phone={phone} />
+          <RaceRegistration event={event} phone={phone} />
           <RaceEventShare event={event} calendarPath={calendarPath} />
         </div>
       </div>
@@ -358,9 +343,12 @@ export function RaceCalendar({
   phone: string;
   homeUrl?: string;
 }) {
-  const [month, setMonth] = useState(today.slice(0, 7)),
-    rows = monthRaces(events, month, today),
-    title = monthLabel(month);
+  const months = raceMonths(events, today);
+  const [selectedMonth, setMonth] = useState(months[0] || "");
+  const month = months.includes(selectedMonth) ? selectedMonth : months[0] || "",
+    monthIndex = months.indexOf(month),
+    rows = month ? monthRaces(events, month, today) : [],
+    title = month ? monthLabel(month) : "";
   const [visibleByDate, setVisibleByDate] = useState<Record<string, number>>({}),
     [selectedId, setSelectedId] = useState("");
   const openedTarget = useRef(false);
@@ -408,32 +396,38 @@ export function RaceCalendar({
         </h1>
         <p>Escolha o mês, conheça os eventos e fale com a gente sobre sua inscrição.</p>
       </div>
-      <div className="race-month-navigation" data-reveal>
-        <button
-          disabled={month === "2000-01"}
-          onClick={() => setMonth(shiftMonth(month, -1))}
-          aria-label="Mês anterior"
-        >
-          <ChevronLeft size={21} />
-          <span>Mês anterior</span>
-        </button>
-        <div>
-          <CalendarDays size={22} />
-          <h2 aria-live="polite">{title}</h2>
+      {months.length > 0 && (
+        <div className="race-month-navigation" data-reveal>
+          <button
+            disabled={monthIndex <= 0}
+            onClick={() => setMonth(months[monthIndex - 1] || month)}
+            aria-label="Mês anterior"
+          >
+            <ChevronLeft size={21} />
+            <span>Mês anterior</span>
+          </button>
+          <div>
+            <CalendarDays size={22} />
+            <h2 aria-live="polite">{title}</h2>
+          </div>
+          <button
+            disabled={monthIndex >= months.length - 1}
+            onClick={() => setMonth(months[monthIndex + 1] || month)}
+            aria-label="Próximo mês"
+          >
+            <span>Próximo mês</span>
+            <ChevronRight size={21} />
+          </button>
         </div>
-        <button
-          disabled={month === "2099-12"}
-          onClick={() => setMonth(shiftMonth(month, 1))}
-          aria-label="Próximo mês"
-        >
-          <span>Próximo mês</span>
-          <ChevronRight size={21} />
-        </button>
-      </div>
+      )}
       <p className="race-month-count">
-        {rows.length} {rows.length === 1 ? "evento neste mês" : "eventos neste mês"}
-        {month !== today.slice(0, 7) && (
-          <button onClick={() => setMonth(today.slice(0, 7))}>Voltar ao mês atual</button>
+        {months.length > 0 && (
+          <>
+            {rows.length} {rows.length === 1 ? "evento neste mês" : "eventos neste mês"}
+          </>
+        )}
+        {month && month !== months[0] && (
+          <button onClick={() => setMonth(months[0])}>Voltar às próximas corridas</button>
         )}
       </p>
       {rows.length ? (
@@ -472,8 +466,8 @@ export function RaceCalendar({
       ) : (
         <div className="race-empty" data-reveal>
           <CalendarDays size={34} />
-          <h2>Nenhum evento em {title}.</h2>
-          <p>Explore os outros meses para encontrar a sua próxima largada.</p>
+          <h2>Novas corridas em breve.</h2>
+          <p>Os próximos eventos aparecerão aqui assim que forem publicados.</p>
         </div>
       )}
       <p className="race-whatsapp-note">

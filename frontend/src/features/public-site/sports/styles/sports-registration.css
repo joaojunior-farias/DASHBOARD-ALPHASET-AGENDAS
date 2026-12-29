@@ -1,0 +1,163 @@
+.race-registration-dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 22px;
+  overflow: auto;
+  border: 1px solid #d8c3ae;
+  border-radius: 18px;
+  background: #fff9f2;
+  color: #24190f;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.race-registration-dialog::backdrop {
+  background: #101510c9;
+}
+.sport-preview[data-page="calendar"] .race-registration-dialog,
+.sport-preview[data-theme="dark"] .race-registration-dialog {
+  background: #211910;
+  color: #fff3e8;
+  border-color: #ffd0ad40;
+}
+.race-registration-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.race-registration-dialog > header h2 {
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.4px;
+}
+.sport-preview .race-registration-dialog > header button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #b4988066;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+}
+.race-registration-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #b4988040;
+  margin-bottom: 18px;
+}
+.race-registration-summary strong {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.race-registration-summary time {
+  font-size: 13px;
+}
+.race-registration-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.race-registration-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.race-registration-field-name,
+.race-registration-field-team {
+  grid-column: 1 / -1;
+}
+.race-registration-field > span {
+  font-size: 13px;
+  font-weight: 750;
+}
+.sport-preview .race-registration-field input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #b4988080;
+  border-radius: 9px;
+  background: #a890700c;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.race-registration-field input[aria-invalid="true"] {
+  border-color: #d66038;
+}
+.race-registration-field small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.race-registration-field small[role="alert"],
+.race-registration-error {
+  color: #c84720;
+}
+.sport-preview[data-page="calendar"] .race-registration-field small[role="alert"],
+.sport-preview[data-theme="dark"] .race-registration-field small[role="alert"] {
+  color: #ffb79c;
+}
+.sport-preview .race-registration-dialog .race-registration-send {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px;
+  margin-top: 20px;
+  border: 1px solid #ffae6f;
+  border-radius: 10px;
+  background: #ff862f;
+  color: #24170d;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.race-registration-send svg {
+  flex-shrink: 0;
+}
+.race-registration-note {
+  margin-top: 12px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.race-poster-content footer {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.race-poster-content footer > .race-registration,
+.race-poster-content footer > .race-poster-download {
+  flex: 1;
+  width: auto;
+  min-width: 140px;
+  margin: 0;
+  font-size: 13px;
+  gap: 6px;
+}
+.race-poster-content footer > p {
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .race-registration-dialog {
+    padding: 16px;
+    border-radius: 14px;
+  }
+  .race-registration-dialog > header h2 {
+    font-size: 20px;
+  }
+  .race-registration-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}

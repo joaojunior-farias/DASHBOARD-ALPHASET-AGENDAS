@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { Download, Expand, X } from "lucide-react";
+import { RaceRegistration } from "./sports-registration";
 import type { SiteCalendarEvent } from "../shared/company-model";
-export function RacePoster({ event }: { event: SiteCalendarEvent }) {
+export function RacePoster({ event, phone }: { event: SiteCalendarEvent; phone: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -10,11 +11,19 @@ export function RacePoster({ event }: { event: SiteCalendarEvent }) {
         <Expand size={16} />
         Ver cartaz
       </button>
-      {open && <PosterDialog event={event} close={() => setOpen(false)} />}
+      {open && <PosterDialog event={event} phone={phone} close={() => setOpen(false)} />}
     </>
   );
 }
-function PosterDialog({ event, close }: { event: SiteCalendarEvent; close: () => void }) {
+function PosterDialog({
+  event,
+  phone,
+  close,
+}: {
+  event: SiteCalendarEvent;
+  phone: string;
+  close: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null),
     titleId = useId();
   const [busy, setBusy] = useState(false),
@@ -82,6 +91,7 @@ function PosterDialog({ event, close }: { event: SiteCalendarEvent; close: () =>
             <Download size={18} />
             {busy ? "Baixando…" : "Baixar cartaz"}
           </button>
+          <RaceRegistration event={event} phone={phone} />
           {error && <p role="alert">{error}</p>}
         </footer>
       </div>

@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   calendarExamples,
+  raceMonths,
+  registrationErrors,
+  registrationWhatsapp,
   calendarEventPath,
   racesByDate,
   calendarWhatsapp,
@@ -173,4 +176,68 @@ test("eventos simultâneos ficam no mesmo dia sem perder a ordem ou os dias segu
     events.map((event) => event.id),
   );
   assert.deepEqual(racesByDate([]), []);
+});
+
+test("calendário abre no primeiro mês com corrida e pula lacunas e viradas de ano", () => {
+  const base = calendarExamples("2026-12-29")[0];
+  const events = ["2027-03-10", "2027-01-07", "2027-01-09", "2028-01-05"].map(
+    (eventDate, index) => ({ ...base, id: String(index), eventDate }),
+  );
+  events.push({ ...base, id: "past", eventDate: "2026-12-28" });
+  events.push({ ...base, id: "draft", eventDate: "2027-02-02", published: false });
+  const months = raceMonths(events, "2026-12-29");
+  assert.deepEqual(months, ["2027-01", "2027-03", "2028-01"]);
+  for (const month of months) assert.ok(monthRaces(events, month, "2026-12-29").length > 0);
+  assert.deepEqual(raceMonths([], "2026-12-29"), []);
+  assert.deepEqual(raceMonths(events, "2028-01-06"), []);
+  assert.deepEqual(raceMonths([{ ...base, eventDate: "2026-12-29" }], "2026-12-29"), ["2026-12"]);
+});
+test("inscrição exige nome, idade inteira e cidade, com equipe opcional", () => {
+  const valid = { name: "Pessoa de Teste", age: "30", city: "Barcarena", team: "" };
+  assert.deepEqual(registrationErrors(valid), {});
+  assert.deepEqual(Object.keys(registrationErrors({ name: " ", age: "", city: " ", team: "" })), [
+    "name",
+    "age",
+    "city",
+  ]);
+  for (const age of ["0", "-1", "1.5", "121", "1e2", "abc", ""])
+    assert.ok(registrationErrors({ ...valid, age }).age);
+  for (const age of ["1", "120"])
+    assert.equal(registrationErrors({ ...valid, age }).age, undefined);
+  assert.ok(registrationErrors({ ...valid, team: "a".repeat(121) }).team);
+});
+test("mensagem de inscrição contém os dados validados, preserva o evento e o telefone do organizador", () => {
+  const event = {
+    ...calendarExamples("2026-12-29")[0],
+    demo: false,
+    whatsapp: "5591999998888",
+    registrationStatus: "open",
+  };
+  const details = { name: "  Pessoa   de Teste  ", age: "30", city: "Barcarena / PA", team: "" };
+  const url = new URL(registrationWhatsapp("5591888887777", event, details));
+  assert.equal(url.pathname, "/5591999998888");
+  const text = url.searchParams.get("text");
+  for (const value of [
+    event.title,
+    event.startTime,
+    event.location,
+    "Nome: Pessoa de Teste",
+    "Idade: 30 anos",
+    "Cidade: Barcarena / PA",
+  ])
+    assert.ok(text.includes(value));
+  assert.equal(text.includes("Equipe:"), false);
+  const withTeam = new URL(
+    registrationWhatsapp("5591888887777", event, { ...details, team: "Equipe Alpha" }),
+  );
+  assert.ok(withTeam.searchParams.get("text").includes("Equipe: Equipe Alpha"));
+  assert.throws(
+    () => registrationWhatsapp("5591888887777", event, { ...details, name: "" }),
+    /Preencha/,
+  );
+  for (const registrationStatus of ["soon", "closed"])
+    assert.equal(
+      registrationWhatsapp("5591888887777", { ...event, registrationStatus }, details),
+      null,
+    );
 });

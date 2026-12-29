@@ -38,6 +38,16 @@ export function monthRaces(events: SiteCalendarEvent[], month: string, today = s
     )
     .sort(eventOrder);
 }
+/** Meses com eventos públicos ainda válidos, sem lacunas vazias na navegação. */
+export function raceMonths(events: SiteCalendarEvent[], today: string) {
+  return [
+    ...new Set(
+      events
+        .filter((event) => event.published && event.eventDate >= today)
+        .map((event) => event.eventDate.slice(0, 7)),
+    ),
+  ].sort();
+}
 /** Mantém o destino público ou de prévia e identifica o evento no calendário. */
 export function calendarEventPath(path: string, eventId: string) {
   return `${path}?evento=${encodeURIComponent(eventId)}#evento-${encodeURIComponent(eventId)}`;
@@ -78,6 +88,38 @@ export function calendarWhatsapp(phone: string, event: SiteCalendarEvent) {
   url.searchParams.set(
     "text",
     `Olá!${event.demo ? " Estou testando o calendário da prévia (evento de demonstração)." : ""} Quero informações sobre a inscrição no evento ${event.title}.\n\nData: ${dateLabel(event.eventDate)}\nLargada: ${event.startTime}\nLocal: ${event.location}, ${event.city}\nPercursos: ${event.distances}`,
+  );
+  return url.href;
+}
+export type RaceRegistrationDetails = { name: string; age: string; city: string; team: string };
+export type RaceRegistrationErrors = Partial<Record<keyof RaceRegistrationDetails, string>>;
+const registrationLine = (value: string) => value.trim().replace(/\s+/g, " ");
+export function registrationErrors(details: RaceRegistrationDetails): RaceRegistrationErrors {
+  const errors: RaceRegistrationErrors = {};
+  if (registrationLine(details.name).length < 2 || details.name.length > 120)
+    errors.name = "Informe seu nome (de 2 a 120 caracteres).";
+  if (!/^\d{1,3}$/.test(details.age.trim()) || Number(details.age) < 1 || Number(details.age) > 120)
+    errors.age = "Informe uma idade inteira de 1 a 120 anos.";
+  if (registrationLine(details.city).length < 2 || details.city.length > 100)
+    errors.city = "Informe sua cidade (de 2 a 100 caracteres).";
+  if (details.team.length > 120) errors.team = "O nome da equipe deve ter até 120 caracteres.";
+  return errors;
+}
+export function registrationWhatsapp(
+  phone: string,
+  event: SiteCalendarEvent,
+  details: RaceRegistrationDetails,
+) {
+  const href = calendarWhatsapp(phone, event);
+  if (!href) return null;
+  if (Object.keys(registrationErrors(details)).length)
+    throw new Error("Preencha nome, idade e cidade corretamente.");
+  const url = new URL(href),
+    age = Number(details.age),
+    team = registrationLine(details.team);
+  url.searchParams.set(
+    "text",
+    `${url.searchParams.get("text")}\n\nDados do participante:\nNome: ${registrationLine(details.name)}\nIdade: ${age} ${age === 1 ? "ano" : "anos"}\nCidade: ${registrationLine(details.city)}${team ? `\nEquipe: ${team}` : ""}`,
   );
   return url.href;
 }
