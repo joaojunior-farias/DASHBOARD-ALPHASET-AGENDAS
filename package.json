@@ -1,6 +1,6 @@
 {
   "name": "sistema-gestor-alpha-set",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Sistema Gestor - ALPHA SET: site, dashboard e gestão da equipe.",
@@ -8,8 +8,8 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev:frontend": "npm --prefix frontend run dev",
-    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm run dev",
+    "dev:backend": "npm run dev -- --apps api",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
     "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
     "test": "npm run test:tooling && npm --prefix backend test && npm --prefix frontend test",
@@ -18,9 +18,21 @@
     "version:check": "node scripts/check-version.mjs",
     "version:set": "node scripts/set-version.mjs",
     "check": "npm run version:check && npm run format:check && npm run typecheck && npm test",
-    "test:tooling": "node --test scripts/tests/*.test.mjs"
+    "test:tooling": "node --experimental-strip-types --test scripts/tests/*.test.mjs",
+    "dev": "node --experimental-strip-types scripts/dev.mjs",
+    "dev:gestor": "npm run dev -- --apps gestor,agenda",
+    "dev:site": "npm run dev -- --apps site",
+    "local:preparar": "node --experimental-strip-types scripts/prepare-local.mjs",
+    "local:conectar": "node --experimental-strip-types scripts/connect-local.mjs",
+    "local:db:migrate": "node --experimental-strip-types scripts/local-database.mjs",
+    "railway:login": "railway login",
+    "local:db:copiar": "npm --prefix backend run build && node --experimental-strip-types scripts/copy-database.mjs"
   },
   "devDependencies": {
+    "@railway/cli": "5.91.2",
     "prettier": "3.10.3"
+  },
+  "allowScripts": {
+    "@railway/cli@5.91.2": true
   }
 }

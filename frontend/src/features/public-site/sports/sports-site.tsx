@@ -36,11 +36,7 @@ import {
 } from "@/features/public-site/sports/sports-model";
 import type { AlbumPlatform, SportsEntry } from "@/features/public-site/sports/sports-model";
 import { SportsArtwork } from "@/features/public-site/sports/sports-artwork";
-import {
-  FeaturedRaces,
-  RaceCalendar,
-  calendarUrl,
-} from "@/features/public-site/sports/sports-calendar";
+import { FeaturedRaces, RaceCalendar } from "@/features/public-site/sports/sports-calendar";
 import { SportsWords, SportsOrbits } from "@/features/public-site/sports/sports-motion";
 import { WorkCarousel } from "@/features/public-site/sports/sports-work-carousel";
 import { SiteUniverseInvite } from "@/features/public-site/shared/site-universe-invite";
@@ -239,10 +235,12 @@ export function SportsSite({
   data,
   today,
   page = "home",
+  preview = true,
 }: {
   data: SiteData;
   today: string;
   page?: "home" | "calendar" | "artwork";
+  preview?: boolean;
 }) {
   const s = data.settings,
     handle = instagramHandle(s.sportsInstagram);
@@ -322,7 +320,8 @@ export function SportsSite({
   const publishedCalendar = (data.calendarEvents || []).filter((event) => event.published);
   const calendarEvents =
     data.calendarEvents === undefined ? calendarExamples(today) : publishedCalendar;
-  const homeUrl = "/site/previa/esporte";
+  const homeUrl = preview ? "/site/previa/esporte" : "/esporte";
+  const calendarUrl = `${homeUrl}/calendario`;
   const homeAnchor = (anchor: string) => (page === "home" ? anchor : homeUrl + anchor);
   const phone = s.sportsWhatsapp || s.whatsapp;
 
@@ -432,7 +431,7 @@ export function SportsSite({
       <Link href={calendarUrl} onClick={() => setDrawer(false)}>
         Calendário de eventos
       </Link>
-      <Link href="/site/previa/esporte/eu-vou" onClick={() => setDrawer(false)}>
+      <Link href={`${homeUrl}/eu-vou`} onClick={() => setDrawer(false)}>
         Arte Eu Vou <ArrowUpRight size={17} />
       </Link>
       <Link href={homeAnchor("#contato")} onClick={() => setDrawer(false)}>
@@ -502,10 +501,15 @@ export function SportsSite({
         {page === "artwork" ? (
           <SportsArtwork events={calendarEvents} />
         ) : page === "calendar" ? (
-          <RaceCalendar events={calendarEvents} today={today} phone={phone} />
+          <RaceCalendar events={calendarEvents} today={today} phone={phone} homeUrl={homeUrl} />
         ) : (
           <>
-            <FeaturedRaces events={calendarEvents} today={today} phone={phone} />
+            <FeaturedRaces
+              events={calendarEvents}
+              today={today}
+              phone={phone}
+              calendarPath={calendarUrl}
+            />
             <section
               className="sport-access sport-orbit-section"
               aria-labelledby="sport-access-title"
@@ -536,11 +540,7 @@ export function SportsSite({
                   </span>
                   <ArrowUpRight size={22} />
                 </Link>
-                <Link
-                  href="/site/previa/esporte/eu-vou"
-                  className="sport-access-card artwork"
-                  data-reveal
-                >
+                <Link href={`${homeUrl}/eu-vou`} className="sport-access-card artwork" data-reveal>
                   <ImageIcon size={27} />
                   <span>
                     <strong>Arte Eu Vou</strong>
@@ -743,14 +743,16 @@ export function SportsSite({
                     </em>
                   </h2>
                   <p>
-                    {illustration
-                      ? "Uma prévia do que você vai acompanhar no Instagram da Alpha Set."
-                      : data.instagram?.posts.length
-                        ? data.instagram.status === "connected" &&
-                          data.instagram.includesCollaborations
-                          ? "As últimas publicações da Alpha Set no Instagram."
-                          : "Publicações da Alpha Set no Instagram."
-                        : "Publicações selecionadas do Instagram da Alpha Set."}
+                    {data.instagram?.simulated
+                      ? "Instagram simulado para visualização neste ambiente de testes."
+                      : illustration
+                        ? "Uma prévia do que você vai acompanhar no Instagram da Alpha Set."
+                        : data.instagram?.posts.length
+                          ? data.instagram.status === "connected" &&
+                            data.instagram.includesCollaborations
+                            ? "As últimas publicações da Alpha Set no Instagram."
+                            : "Publicações da Alpha Set no Instagram."
+                          : "Publicações selecionadas do Instagram da Alpha Set."}
                   </p>
                 </div>
                 <div className="sport-carousel-controls">
@@ -890,7 +892,7 @@ export function SportsSite({
                 </small>
               </form>
             </section>
-            <SiteUniverseInvite to="studio" preview />
+            <SiteUniverseInvite to="studio" preview={preview} />
           </>
         )}
       </main>

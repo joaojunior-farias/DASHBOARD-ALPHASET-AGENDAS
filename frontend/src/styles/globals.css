@@ -1645,3 +1645,19 @@ button.count:hover {
   line-height: 1.5;
   margin-top: 8px;
 }
+
+.test-environment-badge {
+  position: fixed;
+  bottom: 10px;
+  right: 10px;
+  z-index: 10000;
+  padding: 7px 12px;
+  border: 1px solid #ad84ff;
+  border-radius: 8px;
+  background: #21152f;
+  color: #fff;
+  font:
+    12px/1.5 system-ui,
+    sans-serif;
+  pointer-events: none;
+}

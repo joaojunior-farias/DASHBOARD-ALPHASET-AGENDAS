@@ -1,3 +1,4 @@
+import { applicationEnvironment } from "../../shared/environment/environment.js";
 import { publicHttpsUrl } from "../../modules/site/site.model.js";
 export type InstagramPost = {
   id: string;
@@ -12,6 +13,7 @@ export type InstagramFeed = {
   status: "not_configured" | "connected" | "partial" | "error";
   posts: InstagramPost[];
   includesCollaborations?: boolean;
+  simulated?: boolean;
 };
 let cache: { key: string; until: number; feed: InstagramFeed } | undefined;
 
@@ -61,6 +63,23 @@ export function mergeInstagramPosts(...sources: InstagramPost[][]): InstagramPos
 }
 
 export async function instagramFeed(fetcher: typeof fetch = fetch): Promise<InstagramFeed> {
+  if (process.env.INTEGRATIONS_MODE === "mock") {
+    if (applicationEnvironment() === "production")
+      throw new Error("Instagram simulado não é permitido em produção.");
+    return {
+      status: "connected",
+      simulated: true,
+      includesCollaborations: false,
+      posts: Array.from({ length: 6 }, (_, index) => ({
+        id: `local-${index + 1}`,
+        caption: `Simulação de Instagram · cobertura ${index + 1}`,
+        imageUrl: "/capa-corrida.jpg",
+        url: "https://www.instagram.com/alphaset_oficial/",
+        timestamp: new Date(Date.UTC(2026, 11, 29 - index, 12)).toISOString(),
+        author: "alpha_set_teste",
+      })),
+    };
+  }
   const token = process.env.INSTAGRAM_ACCESS_TOKEN,
     account = process.env.INSTAGRAM_ACCOUNT_ID;
   const version = process.env.INSTAGRAM_API_VERSION || "v27.0";

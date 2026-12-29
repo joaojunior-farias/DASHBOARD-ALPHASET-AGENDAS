@@ -16,7 +16,8 @@
     "**/.next": true,
     "**/dist": true,
     "**/.postgres": true,
-    "**/*.tsbuildinfo": true
+    "**/*.tsbuildinfo": true,
+    "**/.local": true
   },
   "files.watcherExclude": {
     "**/._*": true,
@@ -24,6 +25,7 @@
     "**/node_modules/**": true,
     "**/.next/**": true,
     "**/dist/**": true,
-    "**/.postgres/**": true
+    "**/.postgres/**": true,
+    "**/.local/**": true
   }
 }

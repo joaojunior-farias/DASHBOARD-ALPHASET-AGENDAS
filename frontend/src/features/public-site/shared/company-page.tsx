@@ -1,3 +1,7 @@
+import { isTestPreview } from "@/config/application";
+import { SportsSite } from "@/features/public-site/sports/sports-site";
+import { CompanySite } from "@/features/public-site/studio/company-site";
+import { sportsToday } from "@/features/public-site/sports/sports-calendar-model";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { requestSite } from "@/server/config";
@@ -22,6 +26,13 @@ export async function CompanyPage({
       </main>
     );
   const data = (await response.json()) as SiteData;
+  if (isTestPreview() && section !== "home") {
+    return section === "sports" ? (
+      <SportsSite data={data} today={sportsToday()} preview={false} />
+    ) : (
+      <CompanySite section="studio" data={data} />
+    );
+  }
   return section === "home" ? (
     <CompanyHome settings={data.settings} />
   ) : (

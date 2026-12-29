@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.2.0 — 2026-12-29
+
+- Execução local de backend, gestor, agenda e sites com seleção de módulos e atualização ao salvar.
+- Perfis isolados e túnel SSH privado da Railway, sem Docker ou servidor PostgreSQL instalado no Mac.
+- Prévia completa dos sites em desenvolvimento e homologação, com navegação própria e Instagram simulado.
+- Validação do destino do banco e recusa de recursos de teste em produção.
+- Cópia transacional do banco por streaming, conferência por tabela, recusa de sobrescrita e mascaramento de campos pessoais na homologação.
+- Configuração e documentação dos ambientes separados, branches e registros DNS.
+
 ## 1.1.0 — 2026-12-29
 
 - Identidade do produto atualizada para Sistema Gestor - ALPHA SET; versão visível no painel.

@@ -144,10 +144,12 @@ export function FeaturedRaces({
   events,
   today,
   phone,
+  calendarPath = calendarUrl,
 }: {
   events: SiteCalendarEvent[];
   today: string;
   phone: string;
+  calendarPath?: string;
 }) {
   const upcoming = upcomingRaces(events, today),
     track = useRef<HTMLDivElement>(null);
@@ -215,7 +217,7 @@ export function FeaturedRaces({
           </h1>
         </div>
         <div className="race-featured-controls">
-          <Link href={calendarUrl}>
+          <Link href={calendarPath}>
             Ver calendário <ArrowUpRight size={16} />
           </Link>
           {pages > 1 && (
@@ -273,7 +275,7 @@ export function FeaturedRaces({
           <CalendarDays size={28} />
           <h2>Novas largadas em breve.</h2>
           <p>Os próximos eventos cadastrados vão aparecer aqui.</p>
-          <Link className="sport-calendar-cta" href={calendarUrl}>
+          <Link className="sport-calendar-cta" href={calendarPath}>
             Explorar calendário <ArrowUpRight size={16} />
           </Link>
         </div>
@@ -290,10 +292,12 @@ export function RaceCalendar({
   events,
   today,
   phone,
+  homeUrl = "/site/previa/esporte",
 }: {
   events: SiteCalendarEvent[];
   today: string;
   phone: string;
+  homeUrl?: string;
 }) {
   const [month, setMonth] = useState(today.slice(0, 7)),
     rows = monthRaces(events, month),
@@ -301,7 +305,7 @@ export function RaceCalendar({
   return (
     <section className="race-calendar sport-orbit-section" aria-labelledby="race-calendar-title">
       <SportsOrbits follow />
-      <Link className="race-back" href="/site/previa/esporte">
+      <Link className="race-back" href={homeUrl}>
         <ArrowLeft size={17} />
         Voltar ao Esporte
       </Link>

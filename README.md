@@ -1,6 +1,6 @@
 # Sistema Gestor - ALPHA SET
 
-Versão **1.1.0**. Plataforma de gestão da ALPHA SET: agenda de eventos e equipe, clientes, usuários, calendário, conteúdo do site, álbuns, artes e monitoramento.
+Versão **1.2.0**. Plataforma de gestão da ALPHA SET: agenda de eventos e equipe, clientes, usuários, calendário, conteúdo do site, álbuns, artes e monitoramento.
 
 O produto se chama **Sistema Gestor - ALPHA SET**. A agenda continua sendo um módulo; rotas, variáveis de ambiente e estruturas de banco existentes mantêm seus identificadores para preservar compatibilidade.
 
@@ -31,30 +31,37 @@ frontend/
 scripts/                     # verificação e atualização de versões
 ```
 
-## Preparar o desenvolvimento
+## Rodar localmente, sem Docker
 
-Requer Node.js **22.13 ou superior**, npm e PostgreSQL para os fluxos que usam banco.
-
-Na raiz do projeto:
+O backend e os frontends executam no Mac. Somente o PostgreSQL fica na Railway, em banco separado de produção. A conexão usa um túnel SSH privado da CLI oficial: não é necessário instalar Docker, PostgreSQL ou `psql` no computador.
 
 ```sh
 npm ci
 npm --prefix frontend ci
 npm --prefix backend ci
+npm run local:preparar
+npm run railway:login
+npm run dev
 ```
 
-Use os arquivos `.env.example` de cada pacote como modelo. Crie seus arquivos `.env` localmente e preencha os valores do ambiente. Não versione credenciais. A configuração de hosts e papéis dos serviços está no [manual operacional](docs/MANUAL-DA-PLATAFORMA.md).
+O perfil padrão é `.local/desenvolvimento.env`, com credenciais próprias. Os arquivos `.env` antigos não são carregados pelos comandos novos. O login do gestor está no arquivo desse perfil; nunca envie esse arquivo ao GitHub.
 
-O backend executa JavaScript compilado. Faça o primeiro build e mantenha a compilação em um terminal:
+| Página                    | Endereço local                           |
+| ------------------------- | ---------------------------------------- |
+| Gestor                    | http://localhost:3000                    |
+| Agenda da equipe          | http://127.0.0.1:3000                    |
+| Site / escolha de área    | http://localhost:3002                    |
+| Esporte completo em teste | http://localhost:3002/esporte            |
+| Studio completo em teste  | http://localhost:3002/studio             |
+| Calendário esportivo      | http://localhost:3002/esporte/calendario |
 
-```sh
-npm --prefix backend run build
-npm --prefix backend run build:watch
-```
+Use `npm run dev:gestor` para gestor e agenda, ou `npm run dev:site` para os sites. O backend e o túnel iniciam automaticamente. Encerre uma execução com Ctrl+C antes de iniciar outra. Os dois sites compartilham o mesmo frontend público; gestor e agenda compartilham o frontend interno, em hosts diferentes.
 
-Em outro terminal, execute `npm run dev:backend`. Para o frontend, execute `npm run dev:frontend` em um terceiro terminal. O frontend atende em `127.0.0.1:3000`; o backend usa a porta configurada em seu ambiente.
+Edite os arquivos de `frontend/src/features/` e salve para ver a atualização no navegador. Alterações de variáveis ou configuração do Next exigem reiniciar o comando. Os caches e tipos de cada frontend ficam separados em `.local/frontends/`, sem misturar credenciais públicas e privadas.
 
-As migrações e o banco de desenvolvimento são operações explícitas. Consulte os scripts do backend e o manual antes de escolher a base de destino. Os testes de integração usam um PostgreSQL temporário isolado.
+Para acessar o banco de homologação pelo Mac: `npm run dev -- --ambiente homologacao`. O backend local usa os hosts locais; os serviços de homologação na nuvem usam os domínios de homologação.
+
+A preparação de dados é explícita e não roda ao iniciar o app. O comando `npm run local:db:copiar -- desenvolvimento` aceita somente destino vazio e lê produção em transação de leitura. Para homologação, use `npm run local:db:copiar -- homologacao`; os campos pessoais são mascarados antes do commit. Consulte o [guia dos ambientes](docs/AMBIENTES.md) antes de repetir qualquer preparação de banco.
 
 ## Verificações
 
@@ -79,6 +86,7 @@ O Git acompanha os arquivos salvos na pasta do repositório. Use `git status --s
 
 ## Documentação
 
+- [Desenvolvimento, homologação, dados e DNS](docs/AMBIENTES.md)
 - [Arquitetura e responsabilidades](docs/ARQUITETURA.md)
 - [Contribuição e versões](docs/CONTRIBUICAO.md)
 - [Histórico de versões](CHANGELOG.md)

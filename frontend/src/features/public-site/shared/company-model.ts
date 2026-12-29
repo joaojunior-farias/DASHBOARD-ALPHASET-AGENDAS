@@ -84,6 +84,7 @@ export type SiteData = {
     status: "not_configured" | "connected" | "partial" | "error";
     posts: InstagramPost[];
     includesCollaborations?: boolean;
+    simulated?: boolean;
   };
 };
 

@@ -1,3 +1,7 @@
+import {
+  applicationEnvironment,
+  assertDatabaseEnvironment,
+} from "./shared/environment/environment.js";
 /** Ponto de entrada HTTP. Autoriza o escopo do serviço antes de encaminhar a requisição às rotas de negócio. */
 import { serviceAuthorization } from "./shared/auth/service-authorization.js";
 import { requestSite } from "./shared/http/request-context.js";
@@ -24,6 +28,7 @@ if (
   (process.env.SESSION_SECRET?.length ?? 0) < 32
 )
   throw new Error("Configure MFA_ENCRYPTION_KEY e SESSION_SECRET antes de iniciar.");
+if (applicationEnvironment() !== "production") assertDatabaseEnvironment();
 const port = Number(process.env.PORT || 3001);
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("Configure PORT com um número de porta válido.");

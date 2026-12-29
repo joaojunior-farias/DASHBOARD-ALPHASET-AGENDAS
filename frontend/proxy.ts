@@ -27,7 +27,10 @@ export function proxy(request: NextRequest) {
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   if (request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https")
     response.headers.set("Strict-Transport-Security", "max-age=31536000");
-  if ((process.env.FRONTEND_MODE || "internal") === "internal") {
+  if (
+    (process.env.FRONTEND_MODE || "internal") === "internal" ||
+    ["development", "homologation"].includes(process.env.APP_ENV || "")
+  ) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
     response.headers.set("Cache-Control", "private, no-store");
   }

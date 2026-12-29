@@ -1,8 +1,10 @@
+import { previewEnabled } from "../../shared/environment/environment.js";
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "../../infrastructure/database/index.js";
 import {
   siteAssets,
+  siteCalendarEvents,
   siteConfiguration,
   siteEntries,
   siteVideoAssets,
@@ -59,10 +61,10 @@ export async function GET(request: Request) {
       desc(siteEntries.eventDate),
       asc(siteEntries.id),
     );
-  const settings = effectiveSiteSettings(configuration?.content, !admin);
+  const settings = effectiveSiteSettings(configuration?.content, !admin && !previewEnabled());
   return json({
     settings,
-    ...(admin
+    ...(admin || previewEnabled()
       ? { instagram: await instagramFeed(), calendarEvents: await siteCalendarData() }
       : {}),
     version: configuration?.version ?? 0,
@@ -379,8 +381,48 @@ export async function imageGET(request: Request) {
   const admin =
     site.kind === "dashboard" &&
     (await validAdminSession(readCookie(request, adminCookie), "site"));
+  let previewAsset = false;
+  if (site.kind === "site" && previewEnabled()) {
+    const [stored] = await getDb()
+      .select({ content: siteConfiguration.content })
+      .from(siteConfiguration)
+      .where(eq(siteConfiguration.id, "main"));
+    const settings = effectiveSiteSettings(stored?.content, false);
+    previewAsset = ["sportsBannerItems", "sportsWorkItems", "sportsInstagramItems"].some((key) => {
+      try {
+        const items = JSON.parse(settings[key as keyof typeof settings]);
+        return (
+          Array.isArray(items) &&
+          items.some((item) => item.imageUrl === `/api/site/imagem?id=${id}`)
+        );
+      } catch {
+        return false;
+      }
+    });
+    if (!previewAsset) {
+      previewAsset = Boolean(
+        (
+          await getDb()
+            .select({ id: siteCalendarEvents.id })
+            .from(siteCalendarEvents)
+            .where(
+              and(
+                eq(siteCalendarEvents.published, true),
+                or(
+                  eq(siteCalendarEvents.coverAssetId, id),
+                  eq(siteCalendarEvents.storyAssetId, id),
+                  eq(siteCalendarEvents.feedAssetId, id),
+                ),
+              ),
+            )
+            .limit(1)
+        ).length,
+      );
+    }
+  }
   if (
     !admin &&
+    !previewAsset &&
     !(
       await getDb()
         .select({ id: siteEntries.id })

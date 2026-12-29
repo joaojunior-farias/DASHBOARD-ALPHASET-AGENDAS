@@ -1,6 +1,8 @@
+import { assertDatabaseEnvironment } from "../dist/shared/environment/environment.js";
 import { readFile, readdir } from "node:fs/promises";
 import pg from "pg";
 
+assertDatabaseEnvironment();
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("Configure DATABASE_URL.");
 

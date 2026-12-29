@@ -201,3 +201,23 @@ test("conexão do Instagram mantém credenciais no servidor e trata falhas", asy
     }
   }
 });
+
+test("Instagram simulado não acessa a rede e não funciona em produção", async () => {
+  const before = { APP_ENV: process.env.APP_ENV, INTEGRATIONS_MODE: process.env.INTEGRATIONS_MODE };
+  process.env.APP_ENV = "development";
+  process.env.INTEGRATIONS_MODE = "mock";
+  try {
+    const feed = await instagramFeed(async () => {
+      throw new Error("A simulação não deve acessar a rede.");
+    });
+    assert.equal(feed.simulated, true);
+    assert.equal(feed.posts.length, 6);
+    process.env.APP_ENV = "production";
+    await assert.rejects(instagramFeed(), /não é permitido/);
+  } finally {
+    for (const [key, value] of Object.entries(before)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});

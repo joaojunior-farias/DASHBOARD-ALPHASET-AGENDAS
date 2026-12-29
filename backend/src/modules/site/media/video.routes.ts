@@ -1,3 +1,4 @@
+import { previewEnabled } from "../../../shared/environment/environment.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { uuidPattern } from "../../agenda/agenda.model.js";
@@ -75,7 +76,7 @@ export async function GET(request: Request) {
       .select({ content: siteConfiguration.content })
       .from(siteConfiguration)
       .where(eq(siteConfiguration.id, "main"));
-    const settings = effectiveSiteSettings(stored?.content, true);
+    const settings = effectiveSiteSettings(stored?.content, !previewEnabled());
     if (
       !parseVisualItems(settings.sportsWorkItems, false, 15, true)?.some(
         (item) => siteVideoId(item.imageUrl) === id,

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { requestSite } from "@/server/config";
 import "@/styles/globals.css";
-import { APPLICATION_NAME } from "@/config/application";
+import { APPLICATION_NAME, isTestEnvironment } from "@/config/application";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = requestSite(await headers());
@@ -12,7 +12,10 @@ export async function generateMetadata(): Promise<Metadata> {
     description: publicSite
       ? "Fotografia e filmes em Barcarena e região. Conheça a Alpha Set, encontre suas fotos esportivas e explore nosso portfólio de Studio e Eventos."
       : "Sistema de gestão da ALPHA SET: equipe, calendário, clientes e site.",
-    robots: { index: publicSite, follow: publicSite },
+    robots: {
+      index: publicSite && !isTestEnvironment(),
+      follow: publicSite && !isTestEnvironment(),
+    },
     icons: {
       icon: [
         { url: "/favicon-alpha-16.png", type: "image/png", sizes: "16x16" },
@@ -40,7 +43,15 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        {children}
+        {isTestEnvironment() && (
+          <aside className="test-environment-badge" aria-label="Ambiente de testes">
+            {process.env.APP_ENV === "development" ? "Desenvolvimento" : "Homologação"} · ambiente
+            de testes
+          </aside>
+        )}
+      </body>
     </html>
   );
 }

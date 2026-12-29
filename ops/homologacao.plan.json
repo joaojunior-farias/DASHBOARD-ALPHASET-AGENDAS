@@ -1,0 +1,57 @@
+{
+  "environment": "homologacao",
+  "project": "ca875b20-e7cb-43a5-ae63-08afa04fe975",
+  "environmentId": "6fa82838-8145-4813-8b05-b9885b17217e",
+  "repository": "joaojunior-farias/DASHBOARD-ALPHASET-AGENDAS",
+  "branch": "homologacao",
+  "services": [
+    {
+      "name": "backend-homolog",
+      "rootDirectory": "/",
+      "buildCommand": "npm --prefix backend run build",
+      "startCommand": "npm --prefix backend start",
+      "healthcheckPath": "/health",
+      "port": 3001,
+      "publicDomain": null,
+      "id": "86737636-858e-4cda-879b-dc6e75e1e4d8",
+      "installCommand": "npm --prefix backend ci"
+    },
+    {
+      "name": "gestor-homolog",
+      "rootDirectory": "/",
+      "buildCommand": "npm --prefix frontend run build",
+      "startCommand": "npm --prefix frontend start",
+      "healthcheckPath": "/health",
+      "port": 3000,
+      "domains": ["gestor-homolog.alphasetstudio.com.br", "agenda-homolog.alphasetstudio.com.br"],
+      "frontendMode": "internal",
+      "id": "9665fe99-a9cc-465c-ab7d-c8e2a4264dc9",
+      "installCommand": "npm --prefix frontend ci"
+    },
+    {
+      "name": "site-homolog",
+      "rootDirectory": "/",
+      "buildCommand": "npm --prefix frontend run build",
+      "startCommand": "npm --prefix frontend start",
+      "healthcheckPath": "/health",
+      "port": 3000,
+      "domains": ["homolog.alphasetstudio.com.br"],
+      "frontendMode": "public",
+      "id": "88191cc5-21a8-4a9d-a6b2-0f22bef5de33",
+      "installCommand": "npm --prefix frontend ci"
+    }
+  ],
+  "data": {
+    "source": "production",
+    "sourceAccess": "read-only transaction through private tunnel",
+    "destinationDevelopment": "empty database only, full business data",
+    "destinationHomologation": "empty database only, mask personal fields before commit",
+    "reusedProductionSecrets": false
+  },
+  "productionChanges": [],
+  "productionPromotion": {
+    "branch": "main",
+    "activation": "after initial codex/security-site-agenda -> main pull request is merged",
+    "database": "existing production database, unchanged"
+  }
+}

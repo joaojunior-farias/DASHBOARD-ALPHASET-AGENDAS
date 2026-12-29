@@ -888,6 +888,48 @@ test("ciclo dos eventos em PostgreSQL isolado", async (t) => {
           (await website.imageGET(publicRequest("site/imagem?id=" + pngAsset))).status,
           404,
         );
+        // Uma mídia de prévia só fica pública dentro do ambiente de testes explicitamente habilitado.
+        const originalConfiguration = (
+          await client.query("SELECT content FROM site_configuration WHERE id='main'")
+        ).rows[0].content;
+        const previousEnvironment = {
+          APP_ENV: process.env.APP_ENV,
+          SITE_PREVIEW_ENABLED: process.env.SITE_PREVIEW_ENABLED,
+        };
+        await client.query("UPDATE site_configuration SET content=$1 WHERE id='main'", [
+          JSON.stringify({
+            ...originalConfiguration,
+            sportsBannerItems: JSON.stringify([
+              {
+                title: "Teste",
+                description: "",
+                url: "",
+                imageUrl: `/api/site/imagem?id=${pngAsset}`,
+              },
+            ]),
+          }),
+        ]);
+        try {
+          process.env.APP_ENV = "development";
+          process.env.SITE_PREVIEW_ENABLED = "true";
+          assert.equal(
+            (await website.imageGET(publicRequest("site/imagem?id=" + pngAsset))).status,
+            200,
+          );
+          process.env.APP_ENV = "production";
+          assert.equal(
+            (await website.imageGET(publicRequest("site/imagem?id=" + pngAsset))).status,
+            404,
+          );
+        } finally {
+          await client.query("UPDATE site_configuration SET content=$1 WHERE id='main'", [
+            JSON.stringify(originalConfiguration),
+          ]);
+          for (const [key, value] of Object.entries(previousEnvironment)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+          }
+        }
         const frameUpload = await website.POST(
           request("site", { action: "asset", image: transparentPng(1080, 1920) }),
         );
