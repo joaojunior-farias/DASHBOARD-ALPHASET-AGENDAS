@@ -38,6 +38,19 @@ export function monthRaces(events: SiteCalendarEvent[], month: string, today = s
     )
     .sort(eventOrder);
 }
+/** Mantém o destino público ou de prévia e identifica o evento no calendário. */
+export function calendarEventPath(path: string, eventId: string) {
+  return `${path}?evento=${encodeURIComponent(eventId)}#evento-${encodeURIComponent(eventId)}`;
+}
+export function racesByDate(events: SiteCalendarEvent[]) {
+  const days = new Map<string, SiteCalendarEvent[]>();
+  for (const event of events) {
+    const rows = days.get(event.eventDate) || [];
+    rows.push(event);
+    days.set(event.eventDate, rows);
+  }
+  return [...days].map(([date, races]) => ({ date, races }));
+}
 export function isThisWeek(date: string, today: string) {
   const day = new Date(today + "T12:00:00Z"),
     weekDay = (day.getUTCDay() + 6) % 7;

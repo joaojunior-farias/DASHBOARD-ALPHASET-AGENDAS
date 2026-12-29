@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { SportsWords, SportsOrbits } from "@/features/public-site/sports/sports-motion";
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowUpRight,
   CalendarDays,
@@ -18,6 +19,8 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { SiteCalendarEvent } from "@/features/public-site/shared/company-model";
 import {
+  calendarEventPath,
+  racesByDate,
   calendarWhatsapp,
   dateLabel,
   kitPriceLabel,
@@ -80,26 +83,37 @@ export function RaceCard({
   phone,
   featured = false,
   today = "",
+  calendarPath = calendarUrl,
+  mobileHidden = false,
 }: {
   event: SiteCalendarEvent;
   phone: string;
   featured?: boolean;
   today?: string;
+  calendarPath?: string;
+  mobileHidden?: boolean;
 }) {
   return (
-    <article data-reveal className={featured ? "race-card race-featured-card" : "race-card"}>
+    <article
+      data-reveal
+      id={featured ? undefined : `evento-${event.id}`}
+      tabIndex={featured ? undefined : -1}
+      className={`race-card${featured ? " race-featured-card" : ""}${mobileHidden ? " race-mobile-hidden" : ""}`}
+    >
       <RaceCover key={event.coverUrl} event={event} />
       <div className="race-card-body">
-        {featured && (
-          <span className="race-timing">
-            {isThisWeek(event.eventDate, today) ? "NESTA SEMANA" : "PRÓXIMAS LARGADAS"}
-          </span>
-        )}
-        <span className="race-modality">{event.modality}</span>
-        <h3>{event.title}</h3>
-        <div className="race-date">
-          <CalendarDays size={20} />
-          <time dateTime={event.eventDate}>{dateLabel(event.eventDate)}</time>
+        <div className="race-card-heading">
+          {featured && (
+            <span className="race-timing">
+              {isThisWeek(event.eventDate, today) ? "NESTA SEMANA" : "PRÓXIMAS LARGADAS"}
+            </span>
+          )}
+          <span className="race-modality">{event.modality}</span>
+          <h3>{event.title}</h3>
+          <div className="race-date">
+            <CalendarDays size={20} />
+            <time dateTime={event.eventDate}>{dateLabel(event.eventDate)}</time>
+          </div>
         </div>
         <dl className="race-details">
           {event.gatheringTime && (
@@ -156,6 +170,19 @@ export function RaceCard({
             </div>
           )}
         </dl>
+        {featured && (
+          <div className="race-mobile-summary">
+            {event.distances && (
+              <p>
+                <Route size={14} />
+                {event.distances}
+              </p>
+            )}
+            <Link className="race-learn-more" href={calendarEventPath(calendarPath, event.id)}>
+              Saiba mais <ArrowUpRight size={16} />
+            </Link>
+          </div>
+        )}
         <Registration event={event} phone={phone} />
       </div>
     </article>
@@ -288,7 +315,14 @@ export function FeaturedRaces({
           }}
         >
           {upcoming.map((event) => (
-            <RaceCard key={event.id} event={event} phone={phone} featured today={today} />
+            <RaceCard
+              key={event.id}
+              event={event}
+              phone={phone}
+              featured
+              today={today}
+              calendarPath={calendarPath}
+            />
           ))}
         </div>
       ) : (
@@ -323,6 +357,36 @@ export function RaceCalendar({
   const [month, setMonth] = useState(today.slice(0, 7)),
     rows = monthRaces(events, month, today),
     title = monthLabel(month);
+  const [visibleByDate, setVisibleByDate] = useState<Record<string, number>>({}),
+    [selectedId, setSelectedId] = useState("");
+  const openedTarget = useRef(false);
+  // Um destaque pode apontar para outro mês ou para um evento após os três iniciais.
+  useEffect(() => {
+    if (openedTarget.current) return;
+    const id = new URLSearchParams(window.location.search).get("evento");
+    const selected = events.find(
+      (event) => event.id === id && event.published && event.eventDate >= today,
+    );
+    if (!selected) return;
+    openedTarget.current = true;
+    setMonth(selected.eventDate.slice(0, 7));
+    const day = monthRaces(events, selected.eventDate.slice(0, 7), today).filter(
+      (event) => event.eventDate === selected.eventDate,
+    );
+    setVisibleByDate({
+      [selected.eventDate]: Math.ceil((day.findIndex((event) => event.id === id) + 1) / 3) * 3,
+    });
+    setSelectedId(selected.id);
+  }, [events, today]);
+  useEffect(() => {
+    if (!selectedId || !rows.some((event) => event.id === selectedId)) return;
+    const frame = requestAnimationFrame(() => {
+      const card = document.getElementById(`evento-${selectedId}`);
+      card?.scrollIntoView({ block: "start" });
+      card?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [month, selectedId]);
   return (
     <section className="race-calendar sport-orbit-section" aria-labelledby="race-calendar-title">
       <SportsOrbits follow />
@@ -370,9 +434,35 @@ export function RaceCalendar({
       </p>
       {rows.length ? (
         <div className="race-month-grid">
-          {rows.map((event) => (
-            <RaceCard key={event.id} event={event} phone={phone} />
-          ))}
+          {racesByDate(rows).map(({ date, races }) => {
+            const visible = visibleByDate[date] || 3;
+            return (
+              <div className="race-day-group" key={date}>
+                <h2 className="race-day-title">
+                  <time dateTime={date}>{dateLabel(date)}</time>
+                </h2>
+                {races.map((event, index) => (
+                  <RaceCard
+                    key={event.id}
+                    event={event}
+                    phone={phone}
+                    mobileHidden={index >= visible}
+                  />
+                ))}
+                {races.length > visible && (
+                  <button
+                    className="race-more-events"
+                    onClick={() =>
+                      setVisibleByDate((values) => ({ ...values, [date]: visible + 3 }))
+                    }
+                  >
+                    Mais eventos <span>({races.length - visible})</span>
+                    <ArrowDown size={17} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="race-empty" data-reveal>
